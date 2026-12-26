@@ -1,0 +1,12 @@
+@tailwind base; @tailwind components; @tailwind utilities;
+:root{--bg:244 246 251;--card:255 255 255;--ink:20 25 58;--mute:88 96 128;--line:221 226 240;--brand:61 59 206;--ok:12 122 100;--no:192 49 25;--warn:166 80 5;--sun:253 218 36;color-scheme:light}
+.dark{--bg:11 14 32;--card:21 26 52;--ink:236 239 252;--mute:160 168 200;--line:47 55 96;--brand:139 137 255;--ok:61 204 170;--no:255 128 104;--warn:247 170 80;color-scheme:dark}
+@layer components{
+ .card{@apply rounded-2xl border border-line bg-card shadow-[0_1px_2px_rgb(20_25_58/.05),0_8px_24px_-12px_rgb(20_25_58/.12)]}
+ .btn{@apply inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-semibold transition hover:border-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-line}
+ .primary{@apply border-brand bg-brand text-white dark:text-bg}
+}
+@keyframes shake{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
+@keyframes stamp{from{transform:scale(1.8) rotate(-12deg);opacity:0}}
+.shake{animation:shake .5s}.stamp{animation:stamp .35s ease-out}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

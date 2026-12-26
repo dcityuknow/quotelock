@@ -1,0 +1,19 @@
+[package]
+name = "quotelock"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+[lib]
+crate-type = ["cdylib", "rlib"]
+[dependencies]
+soroban-sdk = "~22.0"
+[dev-dependencies]
+soroban-sdk = { version = "~22.0", features = ["testutils"] }
+ed25519-dalek = "2.1"
+[profile.release]
+opt-level = "z"
+lto = true
+panic = "abort"
+codegen-units = 1
+strip = "symbols"
+overflow-checks = true

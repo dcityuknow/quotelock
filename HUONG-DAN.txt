@@ -1,0 +1,9 @@
+CHẠY (Windows 10/11, cần Internet; lần đầu tự tải thư viện, có hiện %)
+1. Giải nén toàn bộ zip ra một thư mục.
+2. Bấm đúp run.bat. Trình duyệt tự mở http://127.0.0.1:4021
+3. Bấm "1. Cài đặt trên testnet" (khoảng 1 phút, có thanh %).
+4. Mua dữ liệu, rồi thử các nút tấn công.
+
+Sau khi chạy: file evidence.json chứa contract ID và các tx hash để dán vào bài nộp.
+KHÔNG đưa file .state.json lên GitHub (chứa khoá testnet).
+Nếu testnet bị reset: bấm "Làm lại từ đầu" rồi cài đặt lại.
