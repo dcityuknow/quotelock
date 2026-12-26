@@ -12,20 +12,38 @@ fn setup() -> T {
     QuoteLockClient::new(&e, &id).set_seller(&pk(&e, &seller), &to, &10);
     T { e, id, token, to, agent, seller }
 }
-/// Sign a quote for `quoted`, then try to authorize a transfer of `sent`.
-fn pay(t: &T, n: u8, req: u8, quoted: i128, sent: i128) -> Result<(), Error> {
+struct Case { quote: Quote, to: Address, sent: i128, token: Address, fn_name: &'static str, agent: SigningKey, seller: SigningKey, copies: u32 }
+/// A valid payment of `amount`; tests change one thing and expect a refusal.
+fn case(t: &T, n: u8, req: u8, amount: i128) -> Case {
     let e = &t.e;
-    let q = Quote { seller: pk(e, &t.seller), pay_to: t.to.clone(), token: t.token.clone(), amount: quoted,
-        request: BytesN::from_array(e, &[req; 32]), expires: e.ledger().sequence() + 20, id: BytesN::from_array(e, &[n; 32]) };
-    let qh = e.crypto().sha256(&q.clone().to_xdr(e)).to_array();
-    let payload = BytesN::from_array(e, &[n; 32]);
-    let mut m = Bytes::from_array(e, &[n; 32]); m.append(&Bytes::from_array(e, &qh));
+    let b = |x: u8| BytesN::from_array(e, &[x; 32]);
+    let quote = Quote { buyer: t.id.clone(), seller: pk(e, &t.seller), pay_to: t.to.clone(), token: t.token.clone(), amount,
+        request: b(req), response: b(9), expires: e.ledger().sequence() + 20, id: b(n) };
+    Case { quote, to: t.to.clone(), sent: amount, token: t.token.clone(), fn_name: "transfer",
+        agent: t.agent.clone(), seller: t.seller.clone(), copies: 1 }
+}
+/// Run `__check_auth`. A bad signature surfaces as a host error.
+fn check(t: &T, c: Case) -> Result<(), Result<Error, soroban_sdk::InvokeError>> {
+    let e = &t.e;
+    let qh = e.crypto().sha256(&c.quote.clone().to_xdr(e)).to_array();
+    let payload = BytesN::from_array(e, &[7; 32]);
+    let mut m = Bytes::from_array(e, &[7; 32]); m.append(&Bytes::from_array(e, &qh));
     let d = e.crypto().sha256(&m).to_array();
-    let sig = Sig { quote: q, agent_sig: BytesN::from_array(e, &t.agent.sign(&d).to_bytes()),
-        seller_sig: BytesN::from_array(e, &t.seller.sign(&qh).to_bytes()) };
-    let ctx = vec![e, Context::Contract(ContractContext { contract: t.token.clone(), fn_name: Symbol::new(e, "transfer"),
-        args: (t.id.clone(), t.to.clone(), sent).into_val(e) })];
-    e.try_invoke_contract_check_auth::<Error>(&t.id, &payload, sig.into_val(e), &ctx).map_err(|x| x.unwrap())
+    let sig = Sig { quote: c.quote, agent_sig: BytesN::from_array(e, &c.agent.sign(&d).to_bytes()),
+        seller_sig: BytesN::from_array(e, &c.seller.sign(&qh).to_bytes()) };
+    let one = Context::Contract(ContractContext { contract: c.token, fn_name: Symbol::new(e, c.fn_name),
+        args: (t.id.clone(), c.to, c.sent).into_val(e) });
+    let mut ctx = vec![e];
+    for _ in 0..c.copies { ctx.push_back(one.clone()); }
+    e.try_invoke_contract_check_auth::<Error>(&t.id, &payload, sig.into_val(e), &ctx)
+}
+fn pay(t: &T, n: u8, req: u8, quoted: i128, sent: i128) -> Result<(), Error> {
+    let mut c = case(t, n, req, quoted); c.sent = sent;
+    check(t, c).map_err(|x| x.unwrap())
+}
+fn refused(change: impl FnOnce(&T, &mut Case), want: Error) {
+    let t = setup(); let mut c = case(&t, 1, 1, 5); change(&t, &mut c);
+    assert_eq!(check(&t, c), Err(Ok(want)));
 }
 #[test] fn pays_exact_quote() { assert_eq!(pay(&setup(), 1, 1, 10, 10), Ok(())); }
 #[test] fn rejects_changed_amount() { assert_eq!(pay(&setup(), 1, 1, 5, 9), Err(Error::Mismatch)); }
@@ -43,14 +61,62 @@ fn pay(t: &T, n: u8, req: u8, quoted: i128, sent: i128) -> Result<(), Error> {
     let t = setup(); QuoteLockClient::new(&t.e, &t.id).revoke();
     assert_eq!(pay(&t, 1, 1, 5, 5), Err(Error::Revoked));
 }
+#[test] fn price_cap_is_inclusive() { assert_eq!(pay(&setup(), 1, 1, 10, 10), Ok(())); }
+#[test] fn rejects_zero_and_negative() {
+    refused(|_, c| { c.quote.amount = 0; c.sent = 0; }, Error::OverPrice);
+    refused(|_, c| { c.quote.amount = -1; c.sent = -1; }, Error::OverPrice);
+}
+#[test] fn rejects_quote_for_another_wallet() { refused(|t, c| c.quote.buyer = Address::generate(&t.e), Error::Mismatch); }
+#[test] fn rejects_other_recipient() { refused(|t, c| c.to = Address::generate(&t.e), Error::Mismatch); }
+#[test] fn rejects_recipient_not_registered_for_seller() {
+    refused(|t, c| { let x = Address::generate(&t.e); c.to = x.clone(); c.quote.pay_to = x; }, Error::Mismatch);
+}
+#[test] fn rejects_other_token_function_or_extra_calls() {
+    refused(|t, c| c.token = Address::generate(&t.e), Error::BadContext);
+    refused(|_, c| c.fn_name = "approve", Error::BadContext);
+    refused(|_, c| c.copies = 2, Error::BadContext);
+    refused(|_, c| c.copies = 0, Error::BadContext);
+}
+#[test] fn rejects_wrong_signatures() {
+    for wrong_agent in [true, false] {
+        let t = setup(); let mut c = case(&t, 1, 1, 5);
+        // Sign with an outsider's key while the quote still names the registered seller.
+        if wrong_agent { c.agent = SigningKey::from_bytes(&[8; 32]) } else { c.seller = SigningKey::from_bytes(&[8; 32]) }
+        assert!(check(&t, c).is_err());
+    }
+}
+#[test] fn quote_lifetime_bounds() {
+    refused(|_, c| c.quote.expires = 999, Error::Expired);
+    refused(|_, c| c.quote.expires = 1000 + MAX_QUOTE_LIFE + 1, Error::Expired);
+    for expires in [1000, 1000 + MAX_QUOTE_LIFE] {
+        let t = setup(); let mut c = case(&t, 1, 1, 5); c.quote.expires = expires;
+        assert_eq!(check(&t, c), Ok(()));
+    }
+}
+#[test] fn retry_window_edges() {
+    let t = setup(); pay(&t, 1, 1, 5, 5).unwrap();
+    t.e.ledger().set_sequence_number(1000 + RETRY_WINDOW - 1);
+    assert_eq!(pay(&t, 2, 1, 5, 5), Err(Error::DuplicateRequest));
+    t.e.ledger().set_sequence_number(1000 + RETRY_WINDOW);
+    assert_eq!(pay(&t, 3, 1, 5, 5), Ok(()));
+}
+#[test] fn daily_budget_resets_next_utc_day() {
+    let t = setup(); pay(&t, 1, 1, 10, 10).unwrap(); pay(&t, 2, 2, 10, 10).unwrap(); pay(&t, 3, 3, 5, 5).unwrap();
+    assert_eq!(pay(&t, 4, 4, 1, 1), Err(Error::OverDaily));
+    t.e.ledger().set_timestamp(86_400);
+    assert_eq!(pay(&t, 5, 5, 10, 10), Ok(()));
+}
+#[test] fn rejects_unregistered_seller() {
+    refused(|t, c| { c.seller = SigningKey::from_bytes(&[8; 32]); c.quote.seller = pk(&t.e, &c.seller); }, Error::UnknownSeller);
+}
 /// The JavaScript client must encode a quote byte for byte like the contract does.
 #[test] fn javascript_encoding_matches() {
     let e = Env::default();
     let addr = |n: u8| Address::from_string(&soroban_sdk::String::from_str(&e, match n { 3 => "CABQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGCK3", _ => "CACAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAINCW" }));
     let b = |n: u8| BytesN::from_array(&e, &[n; 32]);
-    let q = Quote { seller: b(2), pay_to: addr(3), token: addr(4), amount: 5, request: b(5), expires: 1020, id: b(6) };
+    let q = Quote { buyer: addr(3), response: b(7), seller: b(2), pay_to: addr(3), token: addr(4), amount: 5, request: b(5), expires: 1020, id: b(6) };
     let got = q.to_xdr(&e);
-    let want = "0000001100000001000000070000000f00000006616d6f756e7400000000000a000000000000000000000000000000050000000f00000007657870697265730000000003000003fc0000000f00000002696400000000000d0000002006060606060606060606060606060606060606060606060606060606060606060000000f000000067061795f746f0000000000120000000103030303030303030303030303030303030303030303030303030303030303030000000f0000000772657175657374000000000d0000002005050505050505050505050505050505050505050505050505050505050505050000000f0000000673656c6c657200000000000d0000002002020202020202020202020202020202020202020202020202020202020202020000000f00000005746f6b656e00000000000012000000010404040404040404040404040404040404040404040404040404040404040404";
+    let want = "0000001100000001000000090000000f00000006616d6f756e7400000000000a000000000000000000000000000000050000000f000000056275796572000000000000120000000103030303030303030303030303030303030303030303030303030303030303030000000f00000007657870697265730000000003000003fc0000000f00000002696400000000000d0000002006060606060606060606060606060606060606060606060606060606060606060000000f000000067061795f746f0000000000120000000103030303030303030303030303030303030303030303030303030303030303030000000f0000000772657175657374000000000d0000002005050505050505050505050505050505050505050505050505050505050505050000000f00000008726573706f6e73650000000d0000002007070707070707070707070707070707070707070707070707070707070707070000000f0000000673656c6c657200000000000d0000002002020202020202020202020202020202020202020202020202020202020202020000000f00000005746f6b656e00000000000012000000010404040404040404040404040404040404040404040404040404040404040404";
     assert_eq!(got.len() as usize, want.len() / 2);
     for (i, x) in got.iter().enumerate() { assert_eq!(x, u8::from_str_radix(&want[i * 2..i * 2 + 2], 16).unwrap()); }
 }

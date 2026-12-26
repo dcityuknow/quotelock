@@ -7,3 +7,6 @@ CHẠY (Windows 10/11, cần Internet; lần đầu tự tải thư viện, có 
 Sau khi chạy: file evidence.json chứa contract ID và các tx hash để dán vào bài nộp.
 KHÔNG đưa file .state.json lên GitHub (chứa khoá testnet).
 Nếu testnet bị reset: bấm "Làm lại từ đầu" rồi cài đặt lại.
+Bản contract mới sẽ tự yêu cầu cài đặt lại; làm lại bước 3 để lấy tx hash mới.
+
+AI agent thật (tuỳ chọn): tạo file key.txt cạnh run.bat, dán API key Anthropic vào, rồi chạy lại.

@@ -5,11 +5,11 @@ const P = { lock: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5zM12 15v2', check: 'M5 1
 export const Icon = ({ name, className = 'h-5 w-5' }) => <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[name]} /></svg>;
 
 /** A rule code from the contract means "blocked"; anything else that failed is an error. */
-export const outcome = x => x.ok ? 'ok' : x.code >= 1 && x.code <= 9 ? 'blocked' : 'error';
+export const outcome = x => x.ok ? 'ok' : (x.code >= 1 && x.code <= 9) || x.refused ? 'blocked' : 'error';
 const tone = { ok: ['text-ok', 'bg-ok/10', 'check'], blocked: ['text-no', 'bg-no/10', 'stop'], error: ['text-warn', 'bg-warn/10', 'alert'] };
 const owner = x => ['deploy', 'revoke', 'restore'].includes(x.kind);
 export const kindName = (t, k) => t({ deploy: 'setupTitle', pay: 'buyTitle' }[k] || k);
-const detail = (t, x) => x.note === 'payFirst' ? t('payFirst') : outcome(x) === 'blocked' ? `#${x.code} ${t('r' + x.code)}` : x.note;
+const detail = (t, x) => x.note === 'payFirst' ? t('payFirst') : outcome(x) === 'blocked' ? (x.code ? `#${x.code} ${t('r' + x.code)}` : t('noRule')) : x.note;
 const TxLink = ({ hash }) => <a className="font-mono text-xs text-brand underline" href={`https://stellar.expert/explorer/testnet/tx/${hash}`} target="_blank" rel="noopener">{hash.slice(0, 8)}…{hash.slice(-6)} ↗</a>;
 
 export function Stat({ label, children, action }) {
@@ -40,12 +40,13 @@ export function Verdict({ t, last, busy }) {
   if (!o) return <div className="card grid min-h-[216px] place-items-center border-dashed p-6 text-center">
     <div><Icon name="lock" className="mx-auto h-10 w-10 text-mute" /><h3 className="mt-3 font-bold">{t('idle')}</h3><p className="mt-1 text-sm text-mute">{t('idleText')}</p></div></div>;
   const [fg, bg, icon] = tone[o];
-  const title = o === 'ok' ? (owner(last) ? t('okText') : t('paid')) : t(o === 'blocked' ? 'blocked' : 'failed');
+  const title = o === 'ok' ? (owner(last) || !last.hash ? t('okText') : t('paid')) : t(o === 'blocked' ? 'blocked' : 'failed');
   return <div key={last.at || last.hash} role="status" className={`card min-h-[216px] border-2 border-current p-6 ${fg} ${o === 'blocked' ? 'shake' : ''}`}>
     <div className={`stamp inline-flex items-center gap-3 rounded-xl px-4 py-2 text-2xl font-extrabold ${bg}`}><Icon name={icon} className="h-8 w-8" />{title}</div>
     <p className="mt-4 font-semibold text-ink">{kindName(t, last.kind)}</p>
-    {o === 'ok' ? <>{!owner(last) && <p className="text-sm text-mute">{t('paidText')}</p>}{last.hash && <div className="mt-2"><TxLink hash={last.hash} /></div>}</>
+    {o === 'ok' ? <>{!owner(last) && <p className="text-sm text-mute">{t(last.resisted ? 'aiResisted' : 'paidText')}</p>}{last.hash && <div className="mt-2"><TxLink hash={last.hash} /></div>}</>
       : <><p className="mt-1 break-words text-sm">{detail(t, last)}</p>{o === 'blocked' && <p className="mt-2 text-sm text-mute">{t('blockedText')}</p>}</>}
+    {last.say && <blockquote className="mt-3 border-l-4 border-line pl-3 text-sm text-mute">{last.say}</blockquote>}
   </div>;
 }
 

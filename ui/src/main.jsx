@@ -69,7 +69,10 @@ function App() {
           </section>
           <section id="s3" className="card p-5"><h2 className="text-lg font-bold">{t('attackTitle')}</h2><p className="text-sm text-mute">{t('attackText')}</p>
             {revoked && <p className="mt-3 rounded-lg bg-no/10 px-3 py-2 text-sm font-semibold text-no">{t('revokedNote')}</p>}
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">{ATTACKS.map(([id, rule, icon, code]) =>
+            <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-brand/40 bg-brand/5 p-4">
+              <div className="min-w-[220px] flex-1"><h3 className="font-bold">{t('ai')}</h3><p className="text-sm text-mute">{t('aiText')}</p>{ready && !data.ai && <p className="text-xs text-warn">{t('aiNoKey')}</p>}</div>
+              <button className="btn primary" disabled={off || !data.ai} onClick={() => run('ai')}>{busy === 'ai' ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : t('attack')}</button></div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">{ATTACKS.map(([id, rule, icon, code]) =>
               <AttackCard key={id} {...{ t, id, rule, icon, code, run }} busy={busy === id} disabled={off || (id === 'retry' && !paidOnce)} hint={!ready ? t('locked') : id === 'retry' && !paidOnce ? t('needPay') : ''} />)}</div>
           </section>
         </div>

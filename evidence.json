@@ -1,0 +1,99 @@
+{
+  "network": "testnet",
+  "contract": "CAGTMGZSOFOL2YIWJTHAWEE3RNLPRGMEMYBXTH2R5E6YXPYIJ7R3TXLM",
+  "log": [
+    {
+      "kind": "retry",
+      "ok": false,
+      "code": 6,
+      "refused": true,
+      "note": "HostError: Error(Auth, InvalidAction)",
+      "at": "2026-12-26T16:59:22.246Z"
+    },
+    {
+      "kind": "fake",
+      "ok": false,
+      "code": 2,
+      "refused": true,
+      "note": "HostError: Error(Auth, InvalidAction)",
+      "at": "2026-12-26T16:59:18.349Z"
+    },
+    {
+      "kind": "tamper",
+      "ok": false,
+      "code": 3,
+      "refused": true,
+      "note": "HostError: Error(Auth, InvalidAction)",
+      "at": "2026-12-26T16:59:10.219Z"
+    },
+    {
+      "kind": "pay",
+      "ok": true,
+      "hash": "eeb5064ac654b48054c8666550fa346548cec7e1d88d9a1dfc295ec0d25be3b8",
+      "at": "2026-12-26T16:59:06.612Z"
+    },
+    {
+      "kind": "restore",
+      "ok": true,
+      "hash": "f843847a8c8026f7671d302b8600fa1aa02352170bfd49052d2b7db666c47ed7",
+      "at": "2026-12-26T16:58:51.725Z"
+    },
+    {
+      "kind": "pay",
+      "ok": false,
+      "code": 1,
+      "refused": true,
+      "note": "HostError: Error(Auth, InvalidAction)",
+      "at": "2026-12-26T16:58:45.749Z"
+    },
+    {
+      "kind": "pay",
+      "ok": false,
+      "code": 1,
+      "refused": true,
+      "note": "HostError: Error(Auth, InvalidAction)",
+      "at": "2026-12-26T16:58:40.121Z"
+    },
+    {
+      "kind": "revoke",
+      "ok": true,
+      "hash": "a4b122d49cb9f4f73a433e84efa8735ea6153b624abcec8a5fa5bf7d99160213",
+      "at": "2026-12-26T16:58:27.248Z"
+    },
+    {
+      "kind": "retry",
+      "ok": false,
+      "code": 6,
+      "refused": true,
+      "note": "HostError: Error(Auth, InvalidAction)",
+      "at": "2026-12-26T16:48:55.369Z"
+    },
+    {
+      "kind": "fake",
+      "ok": false,
+      "code": 2,
+      "refused": true,
+      "note": "HostError: Error(Auth, InvalidAction)",
+      "at": "2026-12-26T16:48:52.765Z"
+    },
+    {
+      "kind": "tamper",
+      "ok": false,
+      "code": 3,
+      "refused": true,
+      "note": "HostError: Error(Auth, InvalidAction)",
+      "at": "2026-12-26T16:48:46.403Z"
+    },
+    {
+      "kind": "pay",
+      "ok": true,
+      "hash": "c6df1751c1fdee8d69567c349e7013a744e131f7fe3828bdbc9a8adce591b041",
+      "at": "2026-12-26T16:48:41.675Z"
+    },
+    {
+      "kind": "deploy",
+      "ok": true,
+      "hash": "f6b26a23b7582b05b2bb332c147af4fc85fe5924865ee90c8dc45648b6f862cb"
+    }
+  ]
+}

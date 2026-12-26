@@ -1,0 +1,34 @@
+# QuoteLock threat model
+Testnet prototype, unaudited.
+
+**Assets:** funds in the smart account. **Trusted:** the owner key, the Soroban runtime.
+**Not trusted:** web content the agent reads, the agent's judgement, unregistered sellers, the facilitator's honesty about amounts.
+
+## Stopped on-chain
+| Threat | Rule | Contract test |
+|---|---|---|
+| Injected or invented amount or recipient | transfer must equal the quote and the registered payTo | `rejects_changed_amount`, `rejects_other_recipient`, `rejects_recipient_not_registered_for_seller` |
+| Unregistered seller | seller key must be registered | `rejects_unregistered_seller`, `rejects_wrong_signatures` |
+| Another wallet's quote | `buyer` must be this account | `rejects_quote_for_another_wallet` |
+| Replay | quote id used once | `rejects_replay_and_retry` |
+| Retry loop | same request hash refused for 60 ledgers | `retry_window_edges` |
+| Overpriced or zero/negative amount | 0 < amount <= seller cap | `rejects_over_price`, `rejects_zero_and_negative`, `price_cap_is_inclusive` |
+| Draining | daily budget | `enforces_daily_budget`, `daily_budget_resets_next_utc_day` |
+| Stale quote | expiry, at most 100 ledgers ahead | `quote_lifetime_bounds` |
+| Calling something else with the account | exactly one `transfer` on the configured token | `rejects_other_token_function_or_extra_calls` |
+| Stolen or misbehaving agent key | owner revokes | `revoke_stops_agent` |
+
+## Detected off-chain only
+The seller signs a hash of the data (`response`) inside the quote. The agent compares it with what arrives.
+A mismatch is reported **after** payment: there is no refund, and the check can be skipped by a broken agent.
+It gives the buyer signed evidence, nothing more.
+
+## Not stopped
+- A registered seller that sells useless data, or delivers nothing after being paid.
+- A registered seller that issues many quotes with different request hashes. Loss is bounded by the daily budget.
+- The contract cannot see the HTTP request; the request hash is what the seller signed. It covers method and path,
+  not headers or a body.
+- A stolen agent key together with a registered seller's cooperation, up to the daily budget until revoked.
+- The daily budget follows UTC days, so up to two budgets can be spent around midnight.
+- A compromised owner key: it controls everything.
+- A compromised host running this demo: all demo keys share one `.state.json`.

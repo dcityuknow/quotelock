@@ -9,8 +9,10 @@ pub const RETRY_WINDOW: u32 = 60;
 pub const MAX_QUOTE_LIFE: u32 = 100;
 
 #[contracttype] #[derive(Clone)]
-pub struct Quote { pub seller: BytesN<32>, pub pay_to: Address, pub token: Address, pub amount: i128,
-    pub request: BytesN<32>, pub expires: u32, pub id: BytesN<32> }
+pub struct Quote { pub buyer: Address, pub seller: BytesN<32>, pub pay_to: Address, pub token: Address, pub amount: i128,
+    pub request: BytesN<32>,
+    /// Hash of the data the seller promises to deliver. Signed evidence; not checkable on-chain.
+    pub response: BytesN<32>, pub expires: u32, pub id: BytesN<32> }
 #[contracttype] #[derive(Clone)]
 pub struct Sig { pub quote: Quote, pub agent_sig: BytesN<64>, pub seller_sig: BytesN<64> }
 #[contracttype] #[derive(Clone)]
@@ -79,7 +81,7 @@ impl CustomAccountInterface for QuoteLock {
         }
         let to = Address::try_from_val(&e, &c.args.get(1).unwrap()).map_err(|_| Error::BadContext)?;
         let amount = i128::try_from_val(&e, &c.args.get(2).unwrap()).map_err(|_| Error::BadContext)?;
-        if to != q.pay_to || to != seller.pay_to || amount != q.amount || q.token != token {
+        if q.buyer != e.current_contract_address() || to != q.pay_to || to != seller.pay_to || amount != q.amount || q.token != token {
             return Err(Error::Mismatch);
         }
         if amount <= 0 || amount > seller.max { return Err(Error::OverPrice); }
