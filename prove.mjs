@@ -1,17 +1,19 @@
 // Runs every contract rule against testnet on a fresh contract and writes PROOF.md.
 // The demo's own wallet and contract (.state.json) are not touched.
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import * as S from '@stellar/stellar-sdk';
 
 const ROOT = import.meta.dirname;
 process.env.STATE_DIR = path.join(ROOT, 'proof');
+process.env.PORT = process.env.PROVE_PORT || '4022';   // the demo keeps 4021
 fs.mkdirSync(process.env.STATE_DIR, { recursive: true });
 const ctx = await import('./src/context.mjs');   // ctx.st is replaced by reset(), so read it through ctx
 const { RPC, XLM, PRICE, kp, reset } = ctx;
 const { setup, call, makeQuote } = await import('./src/chain.mjs');
-const { attack, reason, unsignedTx, facilitatorChoice } = await import('./src/x402.mjs');
+const { buy, seller, attack, reason, unsignedTx, facilitatorChoice } = await import('./src/x402.mjs');
 const { addr, i128, bytes, signCall } = await import('./src/lib.mjs');
 
 const say = (pct, text) => console.log(`  [${String(pct).padStart(3)}%] ${text}`);
@@ -91,6 +93,15 @@ await check(91, 'Pay while revoked', 1, async () => pay(merchant, PRICE, await m
 await owner('Restore the agent', 'set_agent', bytes(kp('agent').rawPublicKey()));
 await check(96, 'Pay after the agent is restored', 0, async () => pay(merchant, PRICE, await makeQuote('/proof/k')));
 
+say(98, 'Buy data through the paywall and check the signed response hash');
+const server = http.createServer(seller);
+await new Promise((ok, no) => server.once('error', no).listen(Number(process.env.PORT), '127.0.0.1', ok));
+let dataHash = '';
+await check(99, 'Buy data over HTTP (402, sign, settle); data matches the signed response hash', 0, async () => {
+  const out = await buy('/api/data?proof'); dataHash = out.dataHash; return out.txHash;
+});
+server.close(); server.closeAllConnections();
+
 const link = (kind, id) => `https://stellar.expert/explorer/testnet/${kind}/${id}`;
 rows.unshift({ label: 'Deploy the account (agent key, XLM, 20 XLM daily budget)', hash: ctx.st.deployTx, ok: true, owner: true },
   { label: 'Register the seller (price cap 2 XLM, 10 XLM a day)', hash: ctx.st.sellerTx, ok: true, owner: true });
@@ -101,6 +112,8 @@ const md = `# Testnet proof
 Run at ${new Date().toISOString()}. Contract [${ctx.st.contract}](${link('contract', ctx.st.contract)}), wasm \`${ctx.st.wasm}\`.
 Facilitator: ${via}. Result: **${failed ? `${failed} step(s) did not behave as expected` : 'every step behaved as expected'}**.
 
+Response hash of the purchased data, checked by the buyer against the signed quote (off-chain, no refund): \`${dataHash || 'not verified'}\`.
+
 Refusals happen in simulation, so they have no transaction. "Moved" is the change in the account's balance.
 
 | Step | Expected | Got | Moved (stroops) | Transaction | Ledger |
@@ -109,5 +122,18 @@ ${rows.map(r => r.owner ? `| Owner: ${r.label} | | done | | [${r.hash.slice(0, 8
   : `| ${r.label} | ${r.expected ? `#${r.expected}` : 'paid'} | ${r.got ? `#${r.got}` : 'paid'}${r.ok ? '' : ' ⚠ ' + r.note.replaceAll('|', '/')} | ${r.moved} | ${r.hash ? `[${r.hash.slice(0, 8)}…](${link('tx', r.hash)})` : ''} | ${r.ledger ?? ''} |`).join('\n')}
 `;
 fs.writeFileSync(path.join(ROOT, 'PROOF.md'), md);
+
+// Copy the result into the marked section of README.md, so the front page shows the same run.
+const readme = path.join(ROOT, 'README.md');
+const page = fs.readFileSync(readme, 'utf8');
+const [from, to] = ['<!-- proof:start -->', '<!-- proof:end -->'].map(m => page.indexOf(m));
+if (from >= 0 && to > from) fs.writeFileSync(readme, `${page.slice(0, from)}<!-- proof:start -->
+Run at ${new Date().toISOString()}. Contract [${ctx.st.contract}](${link('contract', ctx.st.contract)}). **${failed ? `${failed} step(s) did not behave as expected` : 'Every step behaved as expected'}**.
+Refused payments stop at simulation, so they have no transaction. Full record: [PROOF.md](PROOF.md).
+
+| Step | Expected | Got | Transaction |
+|---|---|---|---|
+${rows.map(r => `| ${r.owner ? `Owner: ${r.label}` : r.label} | ${r.owner ? '' : r.expected ? `#${r.expected}` : 'paid'} | ${r.owner ? 'done' : `${r.got ? `#${r.got}` : 'paid'}${r.ok ? '' : ' ⚠'}`} | ${r.hash ? `[${r.hash.slice(0, 8)}…](${link('tx', r.hash)})` : 'none'} |`).join('\n')}
+${page.slice(to)}`);
 say(100, failed ? `${failed} step(s) UNEXPECTED. See PROOF.md and proof/last-error.txt` : 'Done. Every step behaved as expected. See PROOF.md');
 process.exitCode = failed ? 1 : 0;

@@ -14,3 +14,14 @@ export const Title = ({ children, aside }) => <div className="flex items-center 
 /** A visible, clickable link to stellar.expert. `type` is 'tx' or 'contract'. */
 export const ExplorerLink = ({ type, id, label }) => <a className="chip font-mono text-accent hover:border-accent" href={explorer(type, id)} target="_blank" rel="noopener" title={id}>
   {label ?? short(id)}<Icon name="out" className="h-3.5 w-3.5" /></a>;
+
+/** The QuoteLock mark: a padlock carrying quote marks. Same drawing as docs/logo.svg. */
+export function Logo({ className }) {
+  return <svg className={className} viewBox="0 0 64 64" aria-hidden="true">
+    <defs><linearGradient id="ql-logo" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#7c6cff" /><stop offset="1" stopColor="#22d3ee" /></linearGradient></defs>
+    <rect width="64" height="64" rx="15" fill="url(#ql-logo)" />
+    <path d="M22 29v-8a10 10 0 0 1 20 0v8" fill="none" stroke="#fff" strokeWidth="5" />
+    <rect x="14" y="28" width="36" height="25" rx="7" fill="#fff" />
+    {[23, 34].map(x => <path key={x} d={`M${x} 36h7v7q0 5-6 6l-1-3q3-1 3-4h-3z`} fill="#1b1f4a" />)}
+  </svg>;
+}

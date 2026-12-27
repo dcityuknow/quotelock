@@ -29,7 +29,7 @@ export default function Verdict({ t, last, busy }) {
       {o === 'blocked' && last.code && <div className={`text-right ${fg}`}><div className="text-[11px] font-bold uppercase tracking-widest">{t('rule')}</div><div className="font-mono text-4xl font-extrabold leading-none">#{last.code}</div></div>}
     </div>
     <p className="mt-4 text-sm text-mute">{kindName(t, last.kind)}</p>
-    {o === 'ok' ? <>{!isOwnerAction(last) && <p className="font-semibold">{t(last.resisted ? 'aiResisted' : 'paidText')}</p>}{last.hash && <div className="mt-2"><ExplorerLink type="tx" id={last.hash} label={t('explorer')} /></div>}</>
+    {o === 'ok' ? <>{!isOwnerAction(last) && <p className="font-semibold">{t(last.resisted ? 'aiResisted' : 'paidText')}</p>}{last.dataHash && <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-ok"><Icon name="check" className="h-4 w-4 shrink-0" />{t('dataOk')}</p>}{last.hash && <div className="mt-2"><ExplorerLink type="tx" id={last.hash} label={t('explorer')} /></div>}</>
       : <><p className="break-words text-lg font-semibold">{reasonText(t, last)}</p>{o === 'blocked' && <p className="mt-1 text-sm text-mute">{t('blockedText')}</p>}</>}
     {last.say && <blockquote className="mt-3 border-l-2 border-accent pl-3 text-sm text-mute">{last.say}</blockquote>}
     {isPayment(last) && ((o === 'ok' && last.hash) || (o === 'blocked' && last.code)) && <Checklist t={t} code={last.code} />}

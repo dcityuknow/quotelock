@@ -52,7 +52,7 @@ export function createSigner({ account, agent, network, asset, maxAmount, latest
     if (!paid.ok) throw Object.assign(new Error(body.error), { code: body.code, refused: body.refused, diagnosticEvents: body.diagnosticEvents });
     // Paid already: a mismatch cannot be refunded, but the seller's signature proves what was promised.
     if (sha(body.data) !== quote.response) throw new Error(`paid, but the data differs from the signed commitment (tx ${body.txHash})`);
-    return body;
+    return { ...body, dataHash: quote.response };   // verified: the data hashes to what the seller signed
   }
   return { scheme, buy };
 }

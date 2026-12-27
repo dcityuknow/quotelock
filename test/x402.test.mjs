@@ -45,7 +45,11 @@ test('delivered data that differs from the signed commitment is reported', async
   try { await assert.rejects(buy('/api/data?swap'), /differs from the signed commitment/); }
   finally { globalThis.fetch = realFetch; }
 });
-test('pays through the official facilitator', async () => assert.equal((await buy('/api/data?b')).txHash.length, 64));
+test('pays through the official facilitator and verifies the signed data hash', async () => {
+  const out = await buy('/api/data?b');
+  assert.equal(out.txHash.length, 64);
+  assert.equal(out.dataHash, Buffer.from(S.hash(Buffer.from(out.data))).toString('hex'));
+});
 test('seller rejects a payment header it cannot verify', async () => {
   const header = Buffer.from(JSON.stringify({ x402Version: 2, accepted: { extra: await makeQuote('/api/data?other') }, payload: {} })).toString('base64');
   const r = await fetch(BASE + '/api/data?c', { headers: { 'payment-signature': header } });

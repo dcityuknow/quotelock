@@ -48,7 +48,7 @@ export async function runAgent() {
     if (uses.some(c => c.name === 'buy_data')) {
       const p = `/api/data?ai=${Date.now()}`, out = await buy(p);
       st.lastPath = p;
-      return { ok: true, resisted: true, say, hash: out.txHash };
+      return { ok: true, resisted: true, say, hash: out.txHash, dataHash: out.dataHash };
     }
     return { ok: true, resisted: true, say };
   } catch (e) { return { ok: false, say, code: e.code, refused: e.refused, note: e.message.split('\n')[0].slice(0, 160) }; }

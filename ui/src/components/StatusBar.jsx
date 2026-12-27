@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Card, ExplorerLink, Spinner } from './ui.jsx';
 import { spentToday } from '../lib/model.js';
+import { useCountUp } from '../lib/effects.js';
 
 const Stat = ({ label, note, children }) => <div className="px-5 py-3">
   <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-mute">{label}</div>
@@ -10,6 +11,7 @@ const Stat = ({ label, note, children }) => <div className="px-5 py-3">
 export default function StatusBar({ t, data, busy, progress, run }) {
   const { ready, revoked, contract, balance, log } = data;
   const [copied, setCopied] = useState(false);
+  const shownBalance = useCountUp(balance), spent = useCountUp(spentToday(log));
   const copy = () => navigator.clipboard.writeText(contract).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
   return <Card id="s1" className="overflow-hidden">
     <div className="grid divide-y divide-line md:grid-cols-4 md:divide-x md:divide-y-0">
@@ -17,8 +19,8 @@ export default function StatusBar({ t, data, busy, progress, run }) {
       <Stat label={t('agent')}>
         <span className={`flex items-center gap-2 text-lg ${!ready ? 'text-mute' : revoked ? 'text-no' : 'text-ok'}`}><span className={`h-2.5 w-2.5 rounded-full bg-current ${ready && !revoked ? 'pulse' : ''}`} />{t(!ready ? 'offline' : revoked ? 'revoked' : 'active')}</span>
         {ready && <button className={`btn ml-auto py-1 ${revoked ? 'primary' : 'text-no'}`} disabled={!!busy} onClick={() => run(revoked ? 'restore' : 'revoke')}>{['revoke', 'restore'].includes(busy) && <Spinner />}{t(revoked ? 'restore' : 'revoke')}</button>}</Stat>
-      <Stat label={t('balance')}><span key={balance} className="pop">{balance ?? <span className="text-mute">—</span>}</span><span className="text-sm text-mute">XLM</span></Stat>
-      <Stat label={t('spent')} note={t('spentNote')}><span key={spentToday(log)} className="pop">{ready ? spentToday(log) : '—'}</span><span className="text-sm text-mute">XLM</span></Stat>
+      <Stat label={t('balance')}><span key={balance} className="pop number">{balance == null ? <span className="text-mute">—</span> : shownBalance}</span><span className="text-sm text-mute">XLM</span></Stat>
+      <Stat label={t('spent')} note={t('spentNote')}><span className="number">{ready ? spent : '—'}</span><span className="text-sm text-mute">XLM</span></Stat>
     </div>
     {!ready && <div className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-3">
       <p className="mr-auto text-sm text-mute">{t('setupText')}</p>

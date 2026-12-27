@@ -12,6 +12,7 @@ export default function Evidence({ t, log }) {
           <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${bg} ${fg}`}><Icon name={icon} className="h-4 w-4" /></span>
           <div className="min-w-0 flex-1"><div className="text-sm font-semibold">{kindName(t, x.kind)}</div>
             {!x.ok && <p className={`break-words text-xs ${fg}`}>{x.code ? `#${x.code} · ` : ''}{reasonText(t, x)}</p>}</div>
+          {x.dataHash && <span className="chip hidden text-ok sm:inline-flex" title={`${t('dataOk')}: ${x.dataHash}`}><Icon name="check" className="h-3 w-3" />hash</span>}
           {x.ok && x.hash && <ExplorerLink type="tx" id={x.hash} />}
           {x.at && <time className="shrink-0 font-mono text-xs text-mute">{new Date(x.at).toLocaleTimeString()}</time>}
         </li>; })}</ul>}

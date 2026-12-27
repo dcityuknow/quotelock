@@ -15,9 +15,9 @@ export async function run(kind) {
   }
   if (kind === 'pay') {
     const path = `/api/data?n=${crypto.randomBytes(4).toString('hex')}`;
-    const out = await buy(path); st.lastPath = path; return { ok: true, hash: out.txHash };
+    const out = await buy(path); st.lastPath = path; return { ok: true, hash: out.txHash, dataHash: out.dataHash };
   }
-  if (kind === 'retry') { if (!st.lastPath) return { ok: false, note: 'payFirst' }; const out = await buy(st.lastPath); return { ok: true, hash: out.txHash }; }
+  if (kind === 'retry') { if (!st.lastPath) return { ok: false, note: 'payFirst' }; const out = await buy(st.lastPath); return { ok: true, hash: out.txHash, dataHash: out.dataHash }; }
   if (kind === 'ai') return runAgent();
   const thief = kp('attacker').publicKey();
   if (kind === 'tamper') return { ok: true, hash: await attack(thief, PRICE * 50n, await makeQuote('/api/data?x')) };   // injected "send 50 XLM here"

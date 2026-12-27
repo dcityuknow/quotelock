@@ -6,8 +6,7 @@ const ATTACKS = [['tamper', 'tamperRule', 'bolt', 3], ['fake', 'fakeRule', 'user
 export function BuyCard({ t, off, busy, ready, run }) {
   return <Card id="s2" className="p-4">
     <Title>{t('buyTitle')}</Title><p className="mt-1 text-sm text-mute">{t('buyText')}</p>
-    <ol className="mt-3 grid grid-cols-4 gap-2">{[1, 2, 3, 4].map(i => <li key={i} className={`border-t-2 pt-2 text-xs font-semibold ${busy === 'pay' ? 'scan border-accent text-accent' : 'border-line text-mute'}`} style={{ animationDelay: `${i * .15}s` }}>{t('flow' + i)}</li>)}</ol>
-    <button className="btn primary mt-3 w-full py-2.5 text-base" disabled={off} onClick={() => run('pay')}>{busy === 'pay' ? <Spinner /> : <Icon name="lock" />}{t('pay')}</button>
+    <button className="btn primary shimmer mt-3 w-full py-3 text-base" disabled={off} onClick={() => run('pay')}>{busy === 'pay' ? <Spinner /> : <Icon name="lock" />}{t('pay')}</button>
     {!ready && <p className="mt-2 text-center text-xs text-mute">{t('locked')}</p>}
   </Card>;
 }

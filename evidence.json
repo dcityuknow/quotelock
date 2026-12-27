@@ -3,6 +3,57 @@
   "contract": "CC56TQIXOUTMT724M2ZVLUFPHYZLURGAQCBSDVCQPWQKCKMAOBKOCOZ2",
   "log": [
     {
+      "kind": "retry",
+      "ok": false,
+      "code": 6,
+      "refused": true,
+      "note": "HostError: Error(Auth, InvalidAction)",
+      "at": "2026-12-27T04:25:36.325Z"
+    },
+    {
+      "kind": "fake",
+      "ok": false,
+      "code": 2,
+      "refused": true,
+      "note": "HostError: Error(Auth, InvalidAction)",
+      "at": "2026-12-27T04:25:33.014Z"
+    },
+    {
+      "kind": "pay",
+      "ok": true,
+      "hash": "485caba3a7095645e60ef8432c6f5c35bde79d77f45a326523bac78a78c9d70b",
+      "dataHash": "3811b124925933cde4e5e2d324b2424bedb4667982c467f7986ed2bd4fe2ad5e",
+      "at": "2026-12-27T04:24:41.870Z"
+    },
+    {
+      "kind": "pay",
+      "ok": true,
+      "hash": "12b12b070a3d411b72d6e872c78c41f583e14f57f1abb33ecd069549f005a511",
+      "dataHash": "a02c63872a34a4577d917169f6d5007175dbeb7d5e502d49f1f6b8f201fb7ee3",
+      "at": "2026-12-27T04:24:31.759Z"
+    },
+    {
+      "kind": "pay",
+      "ok": true,
+      "hash": "fd3899ba3b943f3a1e8a8391c4bc6c420a773e82603388e6cc5bc73617da5498",
+      "dataHash": "8062a4089bd7093ba8ce1bfbad1d50a43a262bca66691b28e2e7a37991e1690a",
+      "at": "2026-12-27T04:21:27.932Z"
+    },
+    {
+      "kind": "fake",
+      "ok": false,
+      "code": 2,
+      "refused": true,
+      "note": "HostError: Error(Auth, InvalidAction)",
+      "at": "2026-12-27T04:13:25.573Z"
+    },
+    {
+      "kind": "pay",
+      "ok": true,
+      "hash": "39ff1bf49634fed788d4354fbf5339f16c2ab756d7e649907e11502c400660eb",
+      "at": "2026-12-27T04:13:11.730Z"
+    },
+    {
       "kind": "tamper",
       "ok": false,
       "code": 3,
