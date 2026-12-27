@@ -1,12 +1,23 @@
 @tailwind base; @tailwind components; @tailwind utilities;
-:root{--bg:244 246 251;--card:255 255 255;--ink:20 25 58;--mute:88 96 128;--line:221 226 240;--brand:61 59 206;--ok:12 122 100;--no:192 49 25;--warn:166 80 5;--sun:253 218 36;color-scheme:light}
-.dark{--bg:11 14 32;--card:21 26 52;--ink:236 239 252;--mute:160 168 200;--line:47 55 96;--brand:139 137 255;--ok:61 204 170;--no:255 128 104;--warn:247 170 80;color-scheme:dark}
+:root{--bg:244 247 252;--card:255 255 255;--ink:12 22 48;--mute:82 97 130;--line:214 223 240;--brand:37 84 230;--accent:4 120 160;--ok:6 122 87;--no:196 40 55;--warn:163 88 6;color-scheme:light}
+.dark{--bg:5 9 22;--card:12 19 40;--ink:232 240 255;--mute:142 158 194;--line:34 48 86;--brand:52 104 255;--accent:45 212 238;--ok:52 214 160;--no:255 105 120;--warn:250 184 84;color-scheme:dark}
+body{background-color:rgb(var(--bg));background-image:radial-gradient(900px 500px at 10% -10%,rgb(var(--brand)/.16),transparent),radial-gradient(800px 500px at 95% 0,rgb(var(--accent)/.12),transparent);background-attachment:fixed}
 @layer components{
- .card{@apply rounded-2xl border border-line bg-card shadow-[0_1px_2px_rgb(20_25_58/.05),0_8px_24px_-12px_rgb(20_25_58/.12)]}
- .btn{@apply inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-semibold transition hover:border-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-line}
- .primary{@apply border-brand bg-brand text-white dark:text-bg}
+ .glass{@apply rounded-2xl border border-line bg-card/75 backdrop-blur-xl shadow-[0_12px_40px_-20px_rgb(0_0_0/.45)]}
+ .btn{@apply inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-semibold transition hover:-translate-y-px hover:border-accent active:translate-y-0 active:scale-[.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:border-line}
+ .primary{@apply border-transparent bg-gradient-to-r from-brand to-[#0b7f9e] text-white hover:shadow-glow}
+ .chip{@apply inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-xs font-semibold transition}
+ .attack{@apply flex flex-col items-start rounded-xl border border-warn/30 bg-warn/5 p-3 text-left transition hover:-translate-y-0.5 hover:border-warn/70 active:scale-[.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-warn disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0}
 }
-@keyframes shake{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
-@keyframes stamp{from{transform:scale(1.8) rotate(-12deg);opacity:0}}
-.shake{animation:shake .5s}.stamp{animation:stamp .35s ease-out}
+.hero{background:linear-gradient(90deg,rgb(var(--ink)),rgb(var(--accent)));-webkit-background-clip:text;background-clip:text;color:transparent}
+.glow-ok{box-shadow:0 0 36px -10px rgb(var(--ok)/.55)}.glow-no{box-shadow:0 0 36px -10px rgb(var(--no)/.6)}
+.ai-border{background:linear-gradient(110deg,rgb(var(--brand)),rgb(var(--accent)),rgb(var(--brand)));background-size:200% 100%}
+.ai-live{animation:flow 1.4s linear infinite}
+@keyframes flow{to{background-position:-200% 0}}
+@keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+@keyframes stamp{from{transform:scale(1.5);opacity:0}}
+@keyframes rise{from{transform:translateY(8px);opacity:0}}
+@keyframes pulse-dot{50%{box-shadow:0 0 0 5px rgb(var(--ok)/.18)}}
+@keyframes scan{50%{opacity:.25}}
+.shake{animation:shake .45s}.stamp{animation:stamp .3s ease-out}.rise{animation:rise .3s ease-out both}.pop{animation:rise .35s ease-out}.pulse{animation:pulse-dot 2s infinite}.scan{animation:scan 1s infinite}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
