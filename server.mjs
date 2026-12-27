@@ -24,7 +24,7 @@ http.createServer(async (req, res) => {
   if (req.headers.host !== `127.0.0.1:${PORT}`) return send(res, 403, { error: 'local only' });
   try {
     if (url.pathname === '/') return send(res, 200, fs.readFileSync(path.join(ROOT, 'public/index.html')), 'text/html');
-    if (url.pathname === '/api/data') return await seller(req, res, url.pathname + url.search);
+    if (url.pathname === '/api/data') return await seller(req, res);
     if (url.pathname === '/api/state') return send(res, 200, await state());
     if (req.method !== 'POST' || req.headers['x-quotelock'] !== '1') return send(res, 404, { error: 'not found' });
     if (busy) return send(res, 409, { error: 'busy' });

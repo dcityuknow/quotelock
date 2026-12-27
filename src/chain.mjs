@@ -3,8 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import * as S from '@stellar/stellar-sdk';
-import { RPC, XLM, PRICE, ROOT, st, save, kp, reqHash, sha, WASM } from './context.mjs';
-import { quoteHash, bytes, addr, i128 } from './lib.mjs';
+import { RPC, XLM, PRICE, ROOT, st, save, kp, WASM } from './context.mjs';
+import { bytes, addr, i128 } from './lib.mjs';
+import { signQuote } from './quote.mjs';
 const { Keypair, Operation, TransactionBuilder, Networks, Address, hash } = S;
 
 export let progress = 0;
@@ -31,7 +32,12 @@ export async function setup() {
   st.keys ??= Object.fromEntries(['owner', 'facilitator', 'agent', 'seller', 'merchant', 'attacker'].map(n => [n, Keypair.random().secret()]));
   save();
   for (const [i, n] of ['owner', 'facilitator', 'merchant', 'attacker'].entries()) {
-    const r = await fetch(`https://friendbot.stellar.org?addr=${kp(n).publicKey()}`);
+    let r;
+    for (let attempt = 1; attempt <= 4; attempt++) {   // friendbot rate-limits now and then
+      r = await fetch(`https://friendbot.stellar.org?addr=${kp(n).publicKey()}`);
+      if (r.ok || r.status === 400) break;
+      await new Promise(done => setTimeout(done, attempt * 3000));
+    }
     if (!r.ok && r.status !== 400) throw new Error(`friendbot ${r.status}`);   // 400: already funded
     progress = 15 + i * 10;
   }
@@ -44,15 +50,12 @@ export async function setup() {
   progress = 75;
   await call(owner, XLM, 'transfer', addr(owner.publicKey()), addr(st.contract), i128(PRICE * 200n));
   progress = 88;
-  await call(owner, st.contract, 'set_seller', bytes(kp('seller').rawPublicKey()), addr(kp('merchant').publicKey()), i128(PRICE * 2n));
+  await call(owner, st.contract, 'set_seller', bytes(kp('seller').rawPublicKey()), addr(kp('merchant').publicKey()), i128(PRICE * 2n), i128(PRICE * 10n));
   st.wasm = WASM; st.ready = true; st.revoked = false; progress = 100;
   st.log.unshift({ kind: 'deploy', ok: true, hash: made.hash }); save();
 }
 
-export async function makeQuote(path, signer = kp('seller'), payTo = kp('merchant').publicKey(), amount = PRICE, data = '', buyer = st.contract) {
-  const { sequence } = await RPC.getLatestLedger();
-  const quote = { buyer, response: sha(data), seller: Buffer.from(signer.rawPublicKey()).toString('hex'), payTo, token: XLM, amount: String(amount),
-    request: reqHash(path), expires: sequence + 40, id: crypto.randomBytes(32).toString('hex') };
-  return { quote, sellerSig: Buffer.from(signer.sign(quoteHash(quote))).toString('base64') };
+export async function makeQuote(path, signer = kp('seller'), payTo = kp('merchant').publicKey(), amount = PRICE, data = '', buyer = st.contract, expires) {
+  expires ??= (await RPC.getLatestLedger()).sequence + 40;
+  return signQuote({ signer, buyer, payTo, amount, token: XLM, path, data, expires });
 }
-

@@ -7,6 +7,8 @@ use soroban_sdk::{auth::{Context, CustomAccountInterface}, contract, contracterr
 pub const RETRY_WINDOW: u32 = 60;
 /// Longest accepted quote lifetime, in ledgers.
 pub const MAX_QUOTE_LIFE: u32 = 100;
+/// Prefix of every seller-signed quote, so the signature cannot be mistaken for any other signed hash.
+pub const DOMAIN: &[u8] = b"QuoteLock/quote/v2";
 
 #[contracttype] #[derive(Clone)]
 pub struct Quote { pub buyer: Address, pub seller: BytesN<32>, pub pay_to: Address, pub token: Address, pub amount: i128,
@@ -16,13 +18,13 @@ pub struct Quote { pub buyer: Address, pub seller: BytesN<32>, pub pay_to: Addre
 #[contracttype] #[derive(Clone)]
 pub struct Sig { pub quote: Quote, pub agent_sig: BytesN<64>, pub seller_sig: BytesN<64> }
 #[contracttype] #[derive(Clone)]
-pub struct Seller { pub pay_to: Address, pub max: i128 }
+pub struct Seller { pub pay_to: Address, pub max: i128, pub daily: i128 }
 #[contracttype]
-pub enum Key { Owner, Agent, Token, Daily, Seller(BytesN<32>), Used(BytesN<32>), Req(BytesN<32>), Day(u64) }
+pub enum Key { Owner, Agent, Token, Daily, Seller(BytesN<32>), Used(BytesN<32>), Req(BytesN<32>, BytesN<32>), Day(u64), SellerDay(BytesN<32>, u64) }
 
 #[contracterror] #[derive(Copy, Clone, Debug, PartialEq)] #[repr(u32)]
 pub enum Error { Revoked = 1, UnknownSeller = 2, Mismatch = 3, Expired = 4, QuoteUsed = 5,
-    DuplicateRequest = 6, OverPrice = 7, OverDaily = 8, BadContext = 9 }
+    DuplicateRequest = 6, OverPrice = 7, OverDaily = 8, BadContext = 9, SellerBudget = 10 }
 
 #[contract]
 pub struct QuoteLock;
@@ -36,9 +38,19 @@ impl QuoteLock {
         s.set(&Key::Owner, &owner); s.set(&Key::Agent, &agent);
         s.set(&Key::Token, &token); s.set(&Key::Daily, &daily);
     }
-    pub fn set_seller(e: Env, key: BytesN<32>, pay_to: Address, max: i128) {
+    /// Register or update a seller: where it is paid, its price cap and its own daily budget.
+    pub fn set_seller(e: Env, key: BytesN<32>, pay_to: Address, max: i128, daily: i128) {
         owner(&e).require_auth();
-        e.storage().instance().set(&Key::Seller(key), &Seller { pay_to, max });
+        e.storage().instance().set(&Key::Seller(key), &Seller { pay_to, max, daily });
+    }
+    pub fn remove_seller(e: Env, key: BytesN<32>) {
+        owner(&e).require_auth();
+        e.storage().instance().remove(&Key::Seller(key));
+    }
+    /// Daily budget across all sellers.
+    pub fn set_daily(e: Env, daily: i128) {
+        owner(&e).require_auth();
+        e.storage().instance().set(&Key::Daily, &daily);
     }
     pub fn set_agent(e: Env, agent: BytesN<32>) {
         owner(&e).require_auth();
@@ -65,7 +77,9 @@ impl CustomAccountInterface for QuoteLock {
         let q = sig.quote;
         let agent: BytesN<32> = st.get(&Key::Agent).ok_or(Error::Revoked)?;
         let seller: Seller = st.get(&Key::Seller(q.seller.clone())).ok_or(Error::UnknownSeller)?;
-        let qh: BytesN<32> = e.crypto().sha256(&q.clone().to_xdr(&e)).into();
+        let mut signed = Bytes::from_slice(&e, DOMAIN);
+        signed.append(&q.clone().to_xdr(&e));
+        let qh: BytesN<32> = e.crypto().sha256(&signed).into();
         let mut msg = Bytes::from_array(&e, &payload.to_array());
         msg.append(&Bytes::from(qh.clone()));
         let digest: BytesN<32> = e.crypto().sha256(&msg).to_bytes();
@@ -91,17 +105,24 @@ impl CustomAccountInterface for QuoteLock {
         let tmp = e.storage().temporary();
         let used = Key::Used(q.id);
         if tmp.has(&used) { return Err(Error::QuoteUsed); }
-        let req = Key::Req(q.request);
+        // Per seller: two sellers may both serve the same path.
+        let req = Key::Req(q.seller.clone(), q.request);
         if tmp.get::<_, u32>(&req).is_some_and(|at| now < at + RETRY_WINDOW) {
             return Err(Error::DuplicateRequest);
         }
-        let day = Key::Day(e.ledger().timestamp() / 86_400);
+        let today = e.ledger().timestamp() / 86_400;
+        // One seller cannot use up the whole budget by issuing many quotes.
+        let seller_day = Key::SellerDay(q.seller.clone(), today);
+        let seller_spent = tmp.get::<_, i128>(&seller_day).unwrap_or(0) + amount;
+        if seller_spent > seller.daily { return Err(Error::SellerBudget); }
+        let day = Key::Day(today);
         let spent = tmp.get::<_, i128>(&day).unwrap_or(0) + amount;
         if spent > st.get::<_, i128>(&Key::Daily).unwrap() { return Err(Error::OverDaily); }
 
         tmp.set(&used, &true); tmp.extend_ttl(&used, MAX_QUOTE_LIFE, MAX_QUOTE_LIFE);
         tmp.set(&req, &now); tmp.extend_ttl(&req, RETRY_WINDOW, RETRY_WINDOW);
         tmp.set(&day, &spent); tmp.extend_ttl(&day, 34_560, 34_560);
+        tmp.set(&seller_day, &seller_spent); tmp.extend_ttl(&seller_day, 34_560, 34_560);
         Ok(())
     }
 }

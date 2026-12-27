@@ -1,0 +1,56 @@
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import * as S from '@stellar/stellar-sdk';
+import { createPaywall } from '../src/paywall.mjs';
+import { createFacilitator } from '../src/facilitator.mjs';
+import { quoteHash } from '../src/lib.mjs';
+
+const signer = S.Keypair.random(), payTo = S.Keypair.random().publicKey();
+const wallet = S.StrKey.encodeContract(Buffer.alloc(32, 1));
+let settled = 0, seenAuth = '';
+const paywall = createPaywall({ signer, payTo, price: 5n, network: 'stellar:testnet', asset: wallet, baseUrl: 'http://shop',
+  latestLedger: async () => 100, settle: async () => { settled++; return { success: true, transaction: 'ab', network: 'stellar:testnet' }; } });
+const shop = http.createServer((q, r) => paywall(q, r, () => 'the data'));
+const hosted = http.createServer((q, r) => { seenAuth = q.headers.authorization; r.setHeader('content-type', 'application/json'); r.end('{"isValid":true}'); });
+const url = s => `http://127.0.0.1:${s.address().port}`;
+const listen = s => new Promise(ok => s.listen(0, '127.0.0.1', ok));
+before(async () => { await listen(shop); await listen(hosted); });
+after(() => { shop.close(); hosted.close(); });
+
+const offer = async path => (await (await fetch(url(shop) + path, { headers: { 'x-buyer': wallet } })).json()).accepts[0].extra;
+const payWith = (path, extra) => fetch(url(shop) + path, { headers: { 'payment-signature':
+  Buffer.from(JSON.stringify({ x402Version: 2, accepted: { extra }, payload: {} })).toString('base64') } });
+
+test('a seller can price any GET endpoint and signs its own terms', async () => {
+  const { quote, sellerSig } = await offer('/weather');
+  assert.deepEqual([quote.payTo, quote.amount, quote.expires], [payTo, '5', 140]);
+  assert.ok(signer.verify(quoteHash(quote), Buffer.from(sellerSig, 'base64')));
+});
+test('a quote edited by the payer, or used on another path, is not settled', async () => {
+  const extra = await offer('/weather'), before = settled;
+  const cheaper = await payWith('/weather', { ...extra, quote: { ...extra.quote, amount: '1' } });
+  const elsewhere = await payWith('/other', extra);
+  assert.deepEqual([cheaper.status, elsewhere.status, settled], [402, 402, before]);
+});
+test('a payment without a quote is refused with a clear reason', async () => {
+  const r = await payWith('/weather', {});
+  assert.match((await r.json()).error, /only accepts QuoteLock/);
+});
+test('a valid payment is settled and the promised data is returned', async () => {
+  const r = await payWith('/weather', await offer('/weather'));
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).data, 'the data');
+});
+test('a hosted facilitator receives the API key', async () => {
+  const f = createFacilitator({ url: url(hosted), apiKey: 'k-123', network: 'stellar:testnet' });
+  await f.verify({ x402Version: 2, accepted: {}, payload: {} }, { scheme: 'exact' });
+  assert.equal(seenAuth, 'Bearer k-123');
+});
+test('the fixtures the contract tests use come from the current client code', () => {
+  const now = execFileSync(process.execPath, [fileURLToPath(new URL('fixtures.mjs', import.meta.url)), '--stdout'], { encoding: 'utf8' });
+  assert.equal(now, fs.readFileSync(new URL('../contract/src/test/fixtures.json', import.meta.url), 'utf8').replaceAll('\r\n', '\n'));
+});

@@ -21,7 +21,7 @@ st.contract = S.StrKey.encodeContract(Buffer.alloc(32, 9));
 st.ready = true;
 const thief = S.Keypair.fromSecret(st.keys.attacker).publicKey();
 const realFetch = globalThis.fetch;
-const server = http.createServer((q, r) => seller(q, r, q.url));
+const server = http.createServer((q, r) => seller(q, r));
 before(() => new Promise(ok => server.listen(4931, '127.0.0.1', ok)));
 after(() => server.close());
 

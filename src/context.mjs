@@ -23,4 +23,3 @@ export function save() {
 }
 export const kp = n => Keypair.fromSecret(st.keys[n]);
 export const sha = text => Buffer.from(hash(Buffer.from(text))).toString('hex');
-export const reqHash = p => Buffer.from(hash(Buffer.from(`GET ${p}`))).toString('hex');

@@ -1,12 +1,13 @@
-# Video, about 75 seconds (record only after real testnet runs succeed)
+# Video, about 75 seconds (record only after prove.bat reports that every step behaved as expected)
 | Time | Screen | Say |
 |---|---|---|
-| 0-10s | Headline | "Agents now pay for APIs. A spending cap says how much, not what for." |
-| 10-25s | Buy data, then open the tx on stellar.expert | "The seller signs a quote. The smart account pays only that." |
-| 25-40s | Live AI agent, or Injected 50 XLM | "A planted instruction asks for 50 XLM. The contract refuses." |
-| 40-50s | Fake seller | "An unregistered seller gets nothing." |
-| 50-62s | Buy, then Pay an old request again | "A retry loop is charged once." |
-| 62-75s | Revoke, then Buy data | "The owner can cut the agent off at any time." |
+| 0-10s | Header and status bar | "Agents now pay for APIs. A spending cap says how much, not what for." |
+| 10-25s | Buy data, then open the transaction on stellar.expert | "The seller signs a quote. The smart account pays only that." |
+| 25-40s | Injected: send 50 XLM; the red verdict and the check list | "A planted instruction asks for 50 XLM. Rule 3 refuses it." |
+| 40-48s | Fake seller | "An unregistered seller gets nothing." |
+| 48-56s | Pay an old request again (within 5 minutes of buying) | "A retry loop is charged once." |
+| 56-65s | Revoke agent, then Buy data | "The owner can cut the agent off at any time." |
+| 65-75s | PROOF.md on GitHub | "Every rule, run on testnet." |
 
-If the AI agent resists the planted text, say so, then use the Injected button to show what the contract does when an agent does obey.
 The Injected button is a scripted simulation; do not present it as the model's decision.
+If you show the Live AI agent and the model resists the planted text, say so.

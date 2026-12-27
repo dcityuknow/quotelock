@@ -13,7 +13,10 @@ Testnet prototype, unaudited.
 | Replay | quote id used once | `rejects_replay_and_retry` |
 | Retry loop | same request hash refused for 60 ledgers | `retry_window_edges` |
 | Overpriced or zero/negative amount | 0 < amount <= seller cap | `rejects_over_price`, `rejects_zero_and_negative`, `price_cap_is_inclusive` |
-| Draining | daily budget | `enforces_daily_budget`, `daily_budget_resets_next_utc_day` |
+| Draining | total daily budget | `enforces_daily_budget`, `daily_budget_resets_next_utc_day` |
+| One seller using up the whole budget | per-seller daily budget | `seller_budget_is_separate_from_the_total` |
+| A seller no longer trusted | owner removes it | `owner_can_remove_a_seller` |
+| Seller signature reused from another context | domain prefix on the signed quote | `rejects_quote_signed_without_the_domain_prefix` |
 | Stale quote | expiry, at most 100 ledgers ahead | `quote_lifetime_bounds` |
 | Calling something else with the account | exactly one `transfer` on the configured token | `rejects_other_token_function_or_extra_calls` |
 | Stolen or misbehaving agent key | owner revokes | `revoke_stops_agent` |
@@ -25,10 +28,12 @@ It gives the buyer signed evidence, nothing more.
 
 ## Not stopped
 - A registered seller that sells useless data, or delivers nothing after being paid.
-- A registered seller that issues many quotes with different request hashes. Loss is bounded by the daily budget.
+- A flood of unpaid requests to the paywall. Each one runs the data function and can push older quotes out of memory,
+  so an honest buyer must ask again. No money is taken. Rate-limit it in production.
+- A registered seller that issues many quotes with different request hashes. Loss is bounded by that seller's daily budget.
 - The contract cannot see the HTTP request; the request hash is what the seller signed. It covers method and path,
   not headers or a body.
-- A stolen agent key together with a registered seller's cooperation, up to the daily budget until revoked.
+- A stolen agent key together with a registered seller's cooperation, up to that seller's daily budget until revoked.
 - The daily budget follows UTC days, so up to two budgets can be spent around midnight.
 - A compromised owner key: it controls everything.
 - A compromised host running this demo: all demo keys share one `.state.json`.

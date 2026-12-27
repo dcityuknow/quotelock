@@ -9,7 +9,7 @@ fn setup() -> T {
     let (agent, seller) = (SigningKey::from_bytes(&[1; 32]), SigningKey::from_bytes(&[2; 32]));
     let (owner, token, to) = (Address::generate(&e), Address::generate(&e), Address::generate(&e));
     let id = e.register(QuoteLock, (owner, pk(&e, &agent), token.clone(), 25i128));
-    QuoteLockClient::new(&e, &id).set_seller(&pk(&e, &seller), &to, &10);
+    QuoteLockClient::new(&e, &id).set_seller(&pk(&e, &seller), &to, &10, &1_000);
     T { e, id, token, to, agent, seller }
 }
 struct Case { quote: Quote, to: Address, sent: i128, token: Address, fn_name: &'static str, agent: SigningKey, seller: SigningKey, copies: u32 }
@@ -25,7 +25,8 @@ fn case(t: &T, n: u8, req: u8, amount: i128) -> Case {
 /// Run `__check_auth`. A bad signature surfaces as a host error.
 fn check(t: &T, c: Case) -> Result<(), Result<Error, soroban_sdk::InvokeError>> {
     let e = &t.e;
-    let qh = e.crypto().sha256(&c.quote.clone().to_xdr(e)).to_array();
+    let mut signed = Bytes::from_slice(e, DOMAIN); signed.append(&c.quote.clone().to_xdr(e));
+    let qh = e.crypto().sha256(&signed).to_array();
     let payload = BytesN::from_array(e, &[7; 32]);
     let mut m = Bytes::from_array(e, &[7; 32]); m.append(&Bytes::from_array(e, &qh));
     let d = e.crypto().sha256(&m).to_array();
@@ -109,6 +110,48 @@ fn refused(change: impl FnOnce(&T, &mut Case), want: Error) {
 #[test] fn rejects_unregistered_seller() {
     refused(|t, c| { c.seller = SigningKey::from_bytes(&[8; 32]); c.quote.seller = pk(&t.e, &c.seller); }, Error::UnknownSeller);
 }
+fn client(t: &T) -> QuoteLockClient<'_> { QuoteLockClient::new(&t.e, &t.id) }
+#[test] fn seller_budget_is_separate_from_the_total() {
+    let t = setup(); client(&t).set_seller(&pk(&t.e, &t.seller), &t.to, &10, &12);
+    pay(&t, 1, 1, 10, 10).unwrap();
+    assert_eq!(pay(&t, 2, 2, 3, 3), Err(Error::SellerBudget));
+    pay(&t, 3, 3, 2, 2).unwrap();
+    t.e.ledger().set_timestamp(86_400);
+    assert_eq!(pay(&t, 4, 4, 10, 10), Ok(()));
+}
+#[test] fn same_path_at_another_seller_is_a_different_request() {
+    let t = setup(); pay(&t, 1, 1, 5, 5).unwrap();
+    let mut other = case(&t, 2, 1, 5);
+    other.seller = SigningKey::from_bytes(&[9; 32]); other.quote.seller = pk(&t.e, &other.seller);
+    client(&t).set_seller(&other.quote.seller, &t.to, &10, &1_000);
+    assert!(check(&t, other).is_ok());
+}
+#[test] fn owner_can_remove_a_seller() {
+    let t = setup(); client(&t).remove_seller(&pk(&t.e, &t.seller));
+    assert_eq!(pay(&t, 1, 1, 5, 5), Err(Error::UnknownSeller));
+}
+#[test] fn owner_can_change_the_daily_budget() {
+    let t = setup(); client(&t).set_daily(&4);
+    assert_eq!(pay(&t, 1, 1, 5, 5), Err(Error::OverDaily));
+    client(&t).set_daily(&5);
+    assert_eq!(pay(&t, 1, 1, 5, 5), Ok(()));
+}
+#[test] fn refused_payment_changes_no_budget() {
+    let t = setup(); client(&t).set_daily(&10);
+    assert_eq!(pay(&t, 1, 1, 5, 9), Err(Error::Mismatch));
+    assert_eq!(pay(&t, 1, 1, 10, 10), Ok(()));
+}
+#[test] fn rejects_quote_signed_without_the_domain_prefix() {
+    let t = setup(); let e = &t.e; let c = case(&t, 1, 1, 5);
+    let qh = e.crypto().sha256(&c.quote.clone().to_xdr(e)).to_array();
+    let payload = BytesN::from_array(e, &[7; 32]);
+    let mut m = Bytes::from_array(e, &[7; 32]); m.append(&Bytes::from_array(e, &qh));
+    let sig = Sig { quote: c.quote, agent_sig: BytesN::from_array(e, &c.agent.sign(&e.crypto().sha256(&m).to_array()).to_bytes()),
+        seller_sig: BytesN::from_array(e, &c.seller.sign(&qh).to_bytes()) };
+    let ctx = vec![e, Context::Contract(ContractContext { contract: c.token, fn_name: Symbol::new(e, "transfer"),
+        args: (t.id.clone(), c.to, c.sent).into_val(e) })];
+    assert!(e.try_invoke_contract_check_auth::<Error>(&t.id, &payload, sig.into_val(e), &ctx).is_err());
+}
 /// The JavaScript client must encode a quote byte for byte like the contract does.
 #[test] fn javascript_encoding_matches() {
     let e = Env::default();
@@ -120,3 +163,5 @@ fn refused(change: impl FnOnce(&T, &mut Case), want: Error) {
     assert_eq!(got.len() as usize, want.len() / 2);
     for (i, x) in got.iter().enumerate() { assert_eq!(x, u8::from_str_radix(&want[i * 2..i * 2 + 2], 16).unwrap()); }
 }
+
+mod wasm;

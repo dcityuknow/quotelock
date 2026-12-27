@@ -1,0 +1,110 @@
+// Runs every contract rule against testnet on a fresh contract and writes PROOF.md.
+// The demo's own wallet and contract (.state.json) are not touched.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import * as S from '@stellar/stellar-sdk';
+
+const ROOT = import.meta.dirname;
+process.env.STATE_DIR = path.join(ROOT, 'proof');
+fs.mkdirSync(process.env.STATE_DIR, { recursive: true });
+const ctx = await import('./src/context.mjs');   // ctx.st is replaced by reset(), so read it through ctx
+const { RPC, XLM, PRICE, kp, reset } = ctx;
+const { setup, call, makeQuote } = await import('./src/chain.mjs');
+const { attack, reason, unsignedTx, facilitatorChoice } = await import('./src/x402.mjs');
+const { addr, i128, bytes, signCall } = await import('./src/lib.mjs');
+
+const say = (pct, text) => console.log(`  [${String(pct).padStart(3)}%] ${text}`);
+const balance = async () => BigInt((await RPC.getAssetBalance(ctx.st.contract, S.Asset.native(), S.Networks.TESTNET)).balanceEntry.amount);
+const rows = [];
+let failed = 0;
+
+/** Run one payment attempt. expected = 0 means it must be paid; otherwise the rule that must refuse it. */
+async function check(pct, label, expected, attempt) {
+  say(pct, label);
+  const before = await balance();
+  let got = 0, hash = '', note = '';
+  try { hash = await attempt() || ''; } catch (e) { got = e.code || -1; note = e.message.split('\n')[0].slice(0, 120); }
+  const moved = before - await balance();
+  const ok = got === expected && (expected ? moved === 0n : moved > 0n);
+  if (!ok) failed++;
+  rows.push({ label, expected, got, hash, moved: String(moved), ok, note: ok ? '' : note });
+  say(pct, `      ${ok ? 'OK' : 'UNEXPECTED'}: ${got ? `refused, rule #${got}` : 'paid'}${ok ? '' : `  ${note}`}`);
+}
+
+/** An owner transaction, recorded with its hash. */
+async function owner(label, fn, ...args) {
+  const { hash } = await call(kp('owner'), ctx.st.contract, fn, ...args);
+  rows.push({ label, hash, ok: true, owner: true });
+}
+
+async function approveAttempt() {
+  const offer = await makeQuote('/proof/approve');
+  const { sequence } = await RPC.getLatestLedger();
+  const args = [addr(ctx.st.contract), addr(kp('attacker').publicKey()), i128(PRICE), S.xdr.ScVal.scvU32(sequence + 100)];
+  const entry = signCall({ account: ctx.st.contract, token: XLM, fn: 'approve', args, ...offer, agent: kp('agent'), expiration: sequence + 10 });
+  throw await reason({ payload: { transaction: unsignedTx(XLM, 'approve', args, entry) } }, 'not refused');
+}
+
+// The daily budgets reset at 00:00 UTC, which would spoil the budget steps halfway.
+const minutesLeft = (86_400_000 - Date.now() % 86_400_000) / 60_000;
+if (minutesLeft < 10) { console.log(`\n  Daily budgets reset in ${Math.ceil(minutesLeft)} min (00:00 UTC). Run prove.bat again after that.\n`); process.exit(1); }
+// Refusals are expected here; the facilitator's own error log would look like a crash.
+const realError = console.error;
+console.error = (...a) => { if (!String(a[0]).startsWith('Simulation error')) realError(...a); };
+console.log('\n  QuoteLock: proving every rule on testnet (a few minutes)\n');
+say(0, 'Creating accounts and deploying a fresh contract');
+reset();
+await setup();
+const merchant = kp('merchant').publicKey(), thief = kp('attacker').publicKey();
+const pay = async (to, amount, offer) => attack(to, amount, offer);
+const first = await makeQuote('/proof/a');
+
+await check(20, 'Pay the quoted price', 0, () => pay(merchant, PRICE, first));
+await check(26, 'Replay the same quote', 5, () => pay(merchant, PRICE, first));
+await check(32, 'Pay the same request again with a new quote', 6, async () => pay(merchant, PRICE, await makeQuote('/proof/a')));
+await check(38, 'Send 50 XLM to an attacker', 3, async () => pay(thief, PRICE * 50n, await makeQuote('/proof/b')));
+await check(44, 'Quote from an unregistered seller', 2, async () => pay(thief, PRICE, await makeQuote('/proof/c', kp('attacker'), thief)));
+await check(50, 'Expired quote', 4, async () => pay(merchant, PRICE,
+  await makeQuote('/proof/d', undefined, undefined, undefined, '', undefined, (await RPC.getLatestLedger()).sequence - 1)));
+await check(56, 'Quote above the seller price cap', 7, async () => pay(merchant, PRICE * 3n, await makeQuote('/proof/e', undefined, undefined, PRICE * 3n)));
+await check(60, 'Allow the attacker to spend (approve)', 9, approveAttempt);
+
+say(64, 'Owner registers a second seller with a 1 XLM daily budget');
+const small = S.Keypair.random();
+await owner('Register a seller with a 1 XLM daily budget', 'set_seller', bytes(small.rawPublicKey()), addr(merchant), i128(PRICE * 2n), i128(PRICE));
+await check(68, 'First payment to that seller', 0, async () => pay(merchant, PRICE, await makeQuote('/proof/f', small)));
+await check(72, 'Second payment to that seller', 10, async () => pay(merchant, PRICE, await makeQuote('/proof/g', small)));
+
+say(75, 'Owner lowers the total daily budget to what is already spent');
+await owner('Lower the total daily budget to 2 XLM', 'set_daily', i128(PRICE * 2n));
+await check(78, 'Payment over the total daily budget', 8, async () => pay(merchant, PRICE, await makeQuote('/proof/h')));
+await owner('Restore the total daily budget', 'set_daily', i128(PRICE * 20n));
+
+say(82, 'Owner removes the second seller');
+await owner('Remove the second seller', 'remove_seller', bytes(small.rawPublicKey()));
+await check(85, 'Pay a removed seller', 2, async () => pay(merchant, PRICE, await makeQuote('/proof/i', small)));
+
+say(88, 'Owner revokes the agent');
+await owner('Revoke the agent', 'revoke');
+await check(91, 'Pay while revoked', 1, async () => pay(merchant, PRICE, await makeQuote('/proof/j')));
+await owner('Restore the agent', 'set_agent', bytes(kp('agent').rawPublicKey()));
+await check(96, 'Pay after the agent is restored', 0, async () => pay(merchant, PRICE, await makeQuote('/proof/k')));
+
+const link = (kind, id) => `https://stellar.expert/explorer/testnet/${kind}/${id}`;
+const via = facilitatorChoice().url || 'official @x402/stellar scheme, in process';
+const md = `# Testnet proof
+
+Run at ${new Date().toISOString()}. Contract [${ctx.st.contract}](${link('contract', ctx.st.contract)}), wasm \`${ctx.st.wasm}\`.
+Facilitator: ${via}. Result: **${failed ? `${failed} step(s) did not behave as expected` : 'every step behaved as expected'}**.
+
+Refusals happen in simulation, so they have no transaction. "Moved" is the change in the account's balance.
+
+| Step | Expected | Got | Moved (stroops) | Transaction |
+|---|---|---|---|---|
+${rows.map(r => r.owner ? `| Owner: ${r.label} | | done | | [${r.hash.slice(0, 8)}…](${link('tx', r.hash)}) |`
+  : `| ${r.label} | ${r.expected ? `#${r.expected}` : 'paid'} | ${r.got ? `#${r.got}` : 'paid'}${r.ok ? '' : ' ⚠ ' + r.note.replaceAll('|', '/')} | ${r.moved} | ${r.hash ? `[${r.hash.slice(0, 8)}…](${link('tx', r.hash)})` : ''} |`).join('\n')}
+`;
+fs.writeFileSync(path.join(ROOT, 'PROOF.md'), md);
+say(100, failed ? `${failed} step(s) UNEXPECTED. See PROOF.md and proof/last-error.txt` : 'Done. Every step behaved as expected. See PROOF.md');
+process.exitCode = failed ? 1 : 0;
