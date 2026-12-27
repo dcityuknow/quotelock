@@ -13,3 +13,12 @@ export function createFacilitator({ url, apiKey, secret, network }) {
     { maxTransactionFeeStroops: 1_000_000 });   // smart-account auth costs more than the 50,000 default
   return new x402Facilitator().register(network, scheme);
 }
+
+/** Submit only what verifies. `explain(payload, why)` turns a refusal into the error to throw. */
+export async function submit(facilitator, payload, required, explain = (_, why) => new Error(why)) {
+  const checked = await facilitator.verify(payload, required);
+  if (!checked.isValid) throw await explain(payload, checked.invalidReason);
+  const done = await facilitator.settle(payload, required);
+  if (!done.success) throw new Error(done.errorReason);
+  return done;
+}

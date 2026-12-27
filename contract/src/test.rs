@@ -1,3 +1,4 @@
+extern crate std;
 use super::*;
 use ed25519_dalek::{Signer, SigningKey};
 use soroban_sdk::{auth::ContractContext, testutils::{Address as _, Ledger}, vec, IntoVal};
@@ -75,6 +76,8 @@ fn refused(change: impl FnOnce(&T, &mut Case), want: Error) {
 #[test] fn rejects_other_token_function_or_extra_calls() {
     refused(|t, c| c.token = Address::generate(&t.e), Error::BadContext);
     refused(|_, c| c.fn_name = "approve", Error::BadContext);
+    refused(|_, c| c.fn_name = "transfer_from", Error::BadContext);
+    refused(|_, c| c.fn_name = "burn", Error::BadContext);
     refused(|_, c| c.copies = 2, Error::BadContext);
     refused(|_, c| c.copies = 0, Error::BadContext);
 }
@@ -135,6 +138,21 @@ fn client(t: &T) -> QuoteLockClient<'_> { QuoteLockClient::new(&t.e, &t.id) }
     assert_eq!(pay(&t, 1, 1, 5, 5), Err(Error::OverDaily));
     client(&t).set_daily(&5);
     assert_eq!(pay(&t, 1, 1, 5, 5), Ok(()));
+}
+#[test] fn owner_changes_emit_events() {
+    use soroban_sdk::{testutils::Events as _, Event};
+    let t = setup(); let key = pk(&t.e, &t.seller);
+    client(&t).set_seller(&key, &t.to, &10, &100);
+    assert_eq!(t.e.events().all(), std::vec![SellerUpdated { seller: key.clone(), active: true }.to_xdr(&t.e, &t.id)]);
+    client(&t).remove_seller(&key);
+    assert_eq!(t.e.events().all(), std::vec![SellerUpdated { seller: key, active: false }.to_xdr(&t.e, &t.id)]);
+    client(&t).revoke();
+    assert_eq!(t.e.events().all(), std::vec![AgentRevoked {}.to_xdr(&t.e, &t.id)]);
+}
+#[test] fn payment_check_emits_no_events() {
+    use soroban_sdk::testutils::Events as _;
+    let t = setup(); pay(&t, 1, 1, 5, 5).unwrap();
+    assert!(t.e.events().all().events().is_empty());
 }
 #[test] fn refused_payment_changes_no_budget() {
     let t = setup(); client(&t).set_daily(&10);

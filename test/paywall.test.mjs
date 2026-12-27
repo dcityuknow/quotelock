@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as S from '@stellar/stellar-sdk';
 import { createPaywall } from '../src/paywall.mjs';
-import { createFacilitator } from '../src/facilitator.mjs';
+import { createFacilitator, submit } from '../src/facilitator.mjs';
 import { quoteHash } from '../src/lib.mjs';
 
 const signer = S.Keypair.random(), payTo = S.Keypair.random().publicKey();
@@ -44,6 +44,19 @@ test('a valid payment is settled and the promised data is returned', async () =>
   const r = await payWith('/weather', await offer('/weather'));
   assert.equal(r.status, 200);
   assert.equal((await r.json()).data, 'the data');
+});
+test('a refused payment answers with the rule and the diagnostic events', async () => {
+  const strict = createPaywall({ signer, payTo, price: 5n, network: 'stellar:testnet', asset: wallet, baseUrl: 'http://shop', latestLedger: async () => 100,
+    settle: (payload, required) => submit({ verify: async () => ({ isValid: false, invalidReason: 'simulation failed' }), settle: () => assert.fail('submitted') },
+      payload, required, async () => Object.assign(new Error('refused'), { code: 3, diagnosticEvents: ['AAAA'] })) });
+  const server = http.createServer((q, r) => strict(q, r, () => 'data'));
+  await listen(server);
+  const first = await (await fetch(url(server) + '/x', { headers: { 'x-buyer': wallet } })).json();
+  const header = Buffer.from(JSON.stringify({ x402Version: 2, accepted: first.accepts[0], payload: {} })).toString('base64');
+  const r = await fetch(url(server) + '/x', { headers: { 'payment-signature': header } });
+  const body = await r.json();
+  server.close();
+  assert.deepEqual([r.status, body.code, body.diagnosticEvents, body.txHash], [402, 3, ['AAAA'], undefined]);
 });
 test('a hosted facilitator receives the API key', async () => {
   const f = createFacilitator({ url: url(hosted), apiKey: 'k-123', network: 'stellar:testnet' });

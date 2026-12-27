@@ -1,6 +1,6 @@
 #![no_std]
 //! QuoteLock: a smart account that only pays what a registered seller quoted.
-use soroban_sdk::{auth::{Context, CustomAccountInterface}, contract, contracterror, contractimpl,
+use soroban_sdk::{auth::{Context, CustomAccountInterface}, contract, contracterror, contractevent, contractimpl,
     contracttype, crypto::Hash, token, xdr::ToXdr, Address, Bytes, BytesN, Env, Symbol, TryFromVal, Vec};
 
 /// Ledgers (~5 min) during which the same request cannot be paid twice.
@@ -26,6 +26,13 @@ pub enum Key { Owner, Agent, Token, Daily, Seller(BytesN<32>), Used(BytesN<32>),
 pub enum Error { Revoked = 1, UnknownSeller = 2, Mismatch = 3, Expired = 4, QuoteUsed = 5,
     DuplicateRequest = 6, OverPrice = 7, OverDaily = 8, BadContext = 9, SellerBudget = 10 }
 
+// Events come from owner calls only. `__check_auth` must emit none: the x402 facilitator refuses a
+// payment with any event besides the token transfer, and a refused call keeps no events at all.
+#[contractevent]
+pub struct AgentRevoked {}
+#[contractevent]
+pub struct SellerUpdated { #[topic] pub seller: BytesN<32>, pub active: bool }
+
 #[contract]
 pub struct QuoteLock;
 
@@ -41,11 +48,13 @@ impl QuoteLock {
     /// Register or update a seller: where it is paid, its price cap and its own daily budget.
     pub fn set_seller(e: Env, key: BytesN<32>, pay_to: Address, max: i128, daily: i128) {
         owner(&e).require_auth();
-        e.storage().instance().set(&Key::Seller(key), &Seller { pay_to, max, daily });
+        e.storage().instance().set(&Key::Seller(key.clone()), &Seller { pay_to, max, daily });
+        SellerUpdated { seller: key, active: true }.publish(&e);
     }
     pub fn remove_seller(e: Env, key: BytesN<32>) {
         owner(&e).require_auth();
-        e.storage().instance().remove(&Key::Seller(key));
+        e.storage().instance().remove(&Key::Seller(key.clone()));
+        SellerUpdated { seller: key, active: false }.publish(&e);
     }
     /// Daily budget across all sellers.
     pub fn set_daily(e: Env, daily: i128) {
@@ -59,6 +68,7 @@ impl QuoteLock {
     pub fn revoke(e: Env) {
         owner(&e).require_auth();
         e.storage().instance().remove(&Key::Agent);
+        AgentRevoked {}.publish(&e);
     }
     pub fn withdraw(e: Env, to: Address, amount: i128) {
         owner(&e).require_auth();
@@ -71,7 +81,6 @@ impl QuoteLock {
 impl CustomAccountInterface for QuoteLock {
     type Signature = Sig;
     type Error = Error;
-    // No events here: x402 facilitators expect only the token transfer event.
     fn __check_auth(e: Env, payload: Hash<32>, sig: Sig, ctx: Vec<Context>) -> Result<(), Error> {
         let st = e.storage().instance();
         let q = sig.quote;

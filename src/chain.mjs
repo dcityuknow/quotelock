@@ -50,8 +50,8 @@ export async function setup() {
   progress = 75;
   await call(owner, XLM, 'transfer', addr(owner.publicKey()), addr(st.contract), i128(PRICE * 200n));
   progress = 88;
-  await call(owner, st.contract, 'set_seller', bytes(kp('seller').rawPublicKey()), addr(kp('merchant').publicKey()), i128(PRICE * 2n), i128(PRICE * 10n));
-  st.wasm = WASM; st.ready = true; st.revoked = false; progress = 100;
+  const registered = await call(owner, st.contract, 'set_seller', bytes(kp('seller').rawPublicKey()), addr(kp('merchant').publicKey()), i128(PRICE * 2n), i128(PRICE * 10n));
+  st.sellerTx = registered.hash; st.wasm = WASM; st.ready = true; st.revoked = false; progress = 100;
   st.log.unshift({ kind: 'deploy', ok: true, hash: made.hash }); save();
 }
 

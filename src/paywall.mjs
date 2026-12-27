@@ -45,6 +45,6 @@ export function createPaywall({ signer, payTo, price, network, asset, baseUrl, s
       const done = await settle(payload, requirements(terms, payTo, price));
       send(res, 200, { txHash: done.transaction, data },
         'application/json', { 'PAYMENT-RESPONSE': encodePaymentResponseHeader(done) });
-    } catch (e) { send(res, 402, { error: e.message, code: e.code, refused: e.refused }); }
+    } catch (e) { send(res, 402, { error: e.message, code: e.code, refused: e.refused, diagnosticEvents: e.diagnosticEvents }); }
   };
 }
