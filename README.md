@@ -36,6 +36,12 @@ The first run downloads the libraries and shows progress. In the demo press **Se
 The seller signs `sha256("QuoteLock/quote/v2" ‖ XDR(quote))`, so a quote signature cannot be confused with another signed hash.
 Owner calls: `set_seller`, `remove_seller`, `set_daily`, `set_agent`, `revoke`, `withdraw`.
 
+Events: `SellerUpdated` and `AgentRevoked`. Payments emit no contract event on purpose: the x402 facilitator accepts
+only the token transfer event, and a refused call keeps no events. Refusals are reported off-chain, with the rule
+number and the diagnostic events of the simulation.
+
+The daily budgets follow the ledger's consensus timestamp (UTC days), not any local clock.
+
 ## Sell data with QuoteLock
 [`src/paywall.mjs`](src/paywall.mjs) puts a price on any GET endpoint; [`examples/weather-api.mjs`](examples/weather-api.mjs)
 is a complete paid API. The buyer's owner registers the seller key, a price cap and a daily budget.
@@ -52,9 +58,9 @@ which may refuse smart-account payments or their fee.
 ## What has been verified
 | Claim | How |
 |---|---|
-| The rules | 25 Rust tests |
+| The rules | 27 Rust tests |
 | Authorisations signed by the JavaScript client pass, or are refused with the right rule, on the shipped `quotelock.wasm` | `contract/src/test/wasm.rs`, on the Soroban test host with a stand-in token |
-| Seller middleware, client, facilitator wiring | 15 JavaScript tests against an offline RPC stand-in, which does not run the contract |
+| Seller middleware, client, facilitator wiring | 16 JavaScript tests against an offline RPC stand-in, which does not run the contract |
 | **Testnet** | **See `PROOF.md`. If that file is missing, this version of the contract has not been run on testnet yet.** |
 
 Not verified: a hosted facilitator and the live AI agent against the real model API.
@@ -74,7 +80,7 @@ The committed wasm was built from the same source with a distribution build of R
 - "Spent today" in the UI is counted from the local log, not read from the contract.
 
 ## Layout
-`contract/` Soroban account · `src/paywall.mjs` seller middleware · `src/x402.mjs` buyer and demo wiring ·
+`contract/` Soroban account · `src/paywall.mjs` seller middleware · `src/signer.mjs` smart-account buyer · `src/facilitator.mjs` · `src/x402.mjs` demo wiring ·
 `src/chain.mjs` deploy · `prove.mjs` testnet proof · `server.mjs` demo HTTP routes · `ui/` React + Tailwind
 (`cd ui && npm ci && npm run build`; the built page is committed).
 

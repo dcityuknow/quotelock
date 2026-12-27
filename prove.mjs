@@ -92,6 +92,9 @@ await owner('Restore the agent', 'set_agent', bytes(kp('agent').rawPublicKey()))
 await check(96, 'Pay after the agent is restored', 0, async () => pay(merchant, PRICE, await makeQuote('/proof/k')));
 
 const link = (kind, id) => `https://stellar.expert/explorer/testnet/${kind}/${id}`;
+rows.unshift({ label: 'Deploy the account (agent key, XLM, 20 XLM daily budget)', hash: ctx.st.deployTx, ok: true, owner: true },
+  { label: 'Register the seller (price cap 2 XLM, 10 XLM a day)', hash: ctx.st.sellerTx, ok: true, owner: true });
+for (const r of rows.filter(r => r.hash)) r.ledger = (await RPC.getTransaction(r.hash).catch(() => ({}))).ledger ?? '';
 const via = facilitatorChoice().url || 'official @x402/stellar scheme, in process';
 const md = `# Testnet proof
 
@@ -100,10 +103,10 @@ Facilitator: ${via}. Result: **${failed ? `${failed} step(s) did not behave as e
 
 Refusals happen in simulation, so they have no transaction. "Moved" is the change in the account's balance.
 
-| Step | Expected | Got | Moved (stroops) | Transaction |
-|---|---|---|---|---|
-${rows.map(r => r.owner ? `| Owner: ${r.label} | | done | | [${r.hash.slice(0, 8)}…](${link('tx', r.hash)}) |`
-  : `| ${r.label} | ${r.expected ? `#${r.expected}` : 'paid'} | ${r.got ? `#${r.got}` : 'paid'}${r.ok ? '' : ' ⚠ ' + r.note.replaceAll('|', '/')} | ${r.moved} | ${r.hash ? `[${r.hash.slice(0, 8)}…](${link('tx', r.hash)})` : ''} |`).join('\n')}
+| Step | Expected | Got | Moved (stroops) | Transaction | Ledger |
+|---|---|---|---|---|---|
+${rows.map(r => r.owner ? `| Owner: ${r.label} | | done | | [${r.hash.slice(0, 8)}…](${link('tx', r.hash)}) | ${r.ledger} |`
+  : `| ${r.label} | ${r.expected ? `#${r.expected}` : 'paid'} | ${r.got ? `#${r.got}` : 'paid'}${r.ok ? '' : ' ⚠ ' + r.note.replaceAll('|', '/')} | ${r.moved} | ${r.hash ? `[${r.hash.slice(0, 8)}…](${link('tx', r.hash)})` : ''} | ${r.ledger ?? ''} |`).join('\n')}
 `;
 fs.writeFileSync(path.join(ROOT, 'PROOF.md'), md);
 say(100, failed ? `${failed} step(s) UNEXPECTED. See PROOF.md and proof/last-error.txt` : 'Done. Every step behaved as expected. See PROOF.md');

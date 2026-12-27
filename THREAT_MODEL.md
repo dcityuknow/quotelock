@@ -20,6 +20,7 @@ Testnet prototype, unaudited.
 | Stale quote | expiry, at most 100 ledgers ahead | `quote_lifetime_bounds` |
 | Calling something else with the account | exactly one `transfer` on the configured token | `rejects_other_token_function_or_extra_calls` |
 | Stolen or misbehaving agent key | owner revokes | `revoke_stops_agent` |
+| Silent change of owner policy | `SellerUpdated` and `AgentRevoked` events | `owner_changes_emit_events` |
 
 ## Detected off-chain only
 The seller signs a hash of the data (`response`) inside the quote. The agent compares it with what arrives.
