@@ -2,7 +2,7 @@
 // against quotelock.wasm on the Soroban host. Regenerate: node test/fixtures.mjs
 import fs from 'node:fs';
 import * as S from '@stellar/stellar-sdk';
-import { signCall, quoteHash, addr, i128 } from '../src/lib.mjs';
+import { signCall, authEntry, quoteHash, addr, i128, bytes } from '../src/lib.mjs';
 import { signQuote } from '../src/quote.mjs';
 
 const key = n => S.Keypair.fromRawEd25519Seed(Buffer.alloc(32, n));
@@ -29,6 +29,10 @@ add('unknown_seller', { signer: outsider });
 add('expired', { expires: 999 });
 add('over_price', { amount: X * 3n, quoted: X * 3n });
 add('approve', { fn: 'approve' });
+// The control wallet (baseline/) at contract 8: agent signature only.
+for (const [name, to, amount] of [['cap_overpay', payTo, X * 3n / 2n], ['cap_again', payTo, X], ['cap_stranger', thief, X], ['cap_over', payTo, X * 5n]])
+  cases[name] = authEntry({ account: contract(8), token, fn: 'transfer', args: [addr(contract(8)), addr(to), i128(amount)], expiration: 1100,
+    sign: payload => bytes(agent.sign(payload)) }).toXDR('base64');
 const json = JSON.stringify(cases, null, 1) + '\n';
 if (process.argv.includes('--stdout')) process.stdout.write(json);
 else fs.writeFileSync(new URL('../contract/src/test/fixtures.json', import.meta.url), json);

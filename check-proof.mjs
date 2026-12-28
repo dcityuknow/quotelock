@@ -6,7 +6,9 @@ const read = f => fs.readFileSync(new URL(f, import.meta.url));
 let proof = '';
 try { proof = String(read('PROOF.md')); } catch {}
 const wasm = crypto.createHash('sha256').update(read('quotelock.wasm')).digest('hex');
+const control = crypto.createHash('sha256').update(read('capwallet.wasm')).digest('hex');
 const problems = [
+  proof && !proof.includes(control) && 'PROOF.md has no side-by-side run for this capwallet.wasm',
   !proof && 'PROOF.md is missing: run prove.bat (or npm run prove)',
   proof && !proof.includes(wasm) && 'PROOF.md is for a different quotelock.wasm',
   proof && !proof.includes('every step behaved as expected') && 'PROOF.md reports unexpected steps',

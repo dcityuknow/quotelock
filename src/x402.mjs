@@ -48,6 +48,8 @@ export const settle = (payload, required) => submit(facilitator(), payload, requ
 const signer = () => createSigner({ account: st.contract, agent: kp('agent'), ...terms, maxAmount: PRICE * 2n,
   latestLedger: async () => (await RPC.getLatestLedger()).sequence });
 export const buy = path => signer().buy(BASE + path);
+/** Buy from any QuoteLock paywall, with any method and body. */
+export const buyFrom = (url, init) => signer().buy(url, init);
 
 // One paywall per set of demo keys, so "Start over" gets a fresh one.
 let shop, shopKey;

@@ -31,6 +31,8 @@ export default function Verdict({ t, last, busy }) {
     <p className="mt-4 text-sm text-mute">{kindName(t, last.kind)}</p>
     {o === 'ok' ? <>{!isOwnerAction(last) && <p className="font-semibold">{t(last.resisted ? 'aiResisted' : 'paidText')}</p>}{last.dataHash && <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-ok"><Icon name="check" className="h-4 w-4 shrink-0" />{t('dataOk')}</p>}{last.hash && <div className="mt-2"><ExplorerLink type="tx" id={last.hash} label={t('explorer')} /></div>}</>
       : <><p className="break-words text-lg font-semibold">{reasonText(t, last)}</p>{o === 'blocked' && <p className="mt-1 text-sm text-mute">{t('blockedText')}</p>}</>}
+    {isPayment(last) && last.before != null && last.after != null && <p className="mt-3 rounded-lg border border-line px-3 py-2 font-mono text-sm">
+      <span className="font-sans text-mute">{t('walletBal')}: </span>{last.before} → <b>{last.after}</b> XLM{last.before === last.after && <b className="ml-2 font-sans text-ok">{t('unchanged')}</b>}</p>}
     {last.say && <blockquote className="mt-3 border-l-2 border-accent pl-3 text-sm text-mute">{last.say}</blockquote>}
     {isPayment(last) && ((o === 'ok' && last.hash) || (o === 'blocked' && last.code)) && <Checklist t={t} code={last.code} />}
   </Card>;

@@ -15,6 +15,7 @@ const { RPC, XLM, PRICE, kp, reset } = ctx;
 const { setup, call, makeQuote } = await import('./src/chain.mjs');
 const { buy, seller, attack, reason, unsignedTx, facilitatorChoice } = await import('./src/x402.mjs');
 const { addr, i128, bytes, signCall } = await import('./src/lib.mjs');
+const { deployCapWallet, capPay } = await import('./src/duel.mjs');
 
 const say = (pct, text) => console.log(`  [${String(pct).padStart(3)}%] ${text}`);
 const balance = async () => BigInt((await RPC.getAssetBalance(ctx.st.contract, S.Asset.native(), S.Networks.TESTNET)).balanceEntry.amount);
@@ -50,7 +51,7 @@ async function approveAttempt() {
 
 // The daily budgets reset at 00:00 UTC, which would spoil the budget steps halfway.
 const minutesLeft = (86_400_000 - Date.now() % 86_400_000) / 60_000;
-if (minutesLeft < 10) { console.log(`\n  Daily budgets reset in ${Math.ceil(minutesLeft)} min (00:00 UTC). Run prove.bat again after that.\n`); process.exit(1); }
+if (minutesLeft < 20) { console.log(`\n  Daily budgets reset in ${Math.ceil(minutesLeft)} min (00:00 UTC). Run prove.bat again after that.\n`); process.exit(1); }
 // Refusals are expected here; the facilitator's own error log would look like a crash.
 const realError = console.error;
 console.error = (...a) => { if (!String(a[0]).startsWith('Simulation error')) realError(...a); };
@@ -102,11 +103,46 @@ await check(99, 'Buy data over HTTP (402, sign, settle); data matches the signed
 });
 server.close(); server.closeAllConnections();
 
+say(99, 'Side by side: the same agent behind a cap + allowlist wallet');
+const cap = await deployCapWallet();
+const balanceOf = async id => BigInt((await RPC.getAssetBalance(id, S.Asset.native(), S.Networks.TESTNET)).balanceEntry.amount);
+/** expected 0: paid. Otherwise the error number that must refuse it, with nothing moved. */
+async function side(wallet, expected, attempt) {
+  const before = await balanceOf(wallet);
+  let got = 0, hash = '', note = '';
+  try { hash = await attempt(); } catch (e) { got = e.code || -1; note = e.message.split('\n')[0].slice(0, 120); }
+  const moved = before - await balanceOf(wallet);
+  const ok = got === expected && (expected ? moved === 0n : moved > 0n);
+  if (!ok) failed++;
+  const text = got ? `refused #${got}, 0 moved` : `**PAID ${Number(moved) / 1e7} XLM** [${hash.slice(0, 8)}…](https://stellar.expert/explorer/testnet/tx/${hash})`;
+  return { ok, text: ok ? text : `${text} ⚠ ${note.replaceAll('|', '/')}` };
+}
+const duel = [];
+/** capExpected: what the control does. qlExpected: the QuoteLock rule that must refuse the same ask. */
+async function both(label, capExpected, capAttempt, qlExpected, qlAttempt) {
+  const control = await side(cap.id, capExpected, capAttempt), quoted = await side(ctx.st.contract, qlExpected, qlAttempt);
+  duel.push({ label, control: control.text, quoted: quoted.text });
+  say(99, `      ${control.ok && quoted.ok ? 'OK' : 'UNEXPECTED'}: ${label}`);
+}
+await both('1.5 XLM to the seller for a 1 XLM order', 0, () => capPay(cap.id, merchant, PRICE * 3n / 2n),
+  3, async () => pay(merchant, PRICE * 3n / 2n, await makeQuote('/duel/overpay')));
+await capPay(cap.id, merchant, PRICE);
+await pay(merchant, PRICE, await makeQuote('/duel/report'));
+await both('The same order paid a second time', 0, () => capPay(cap.id, merchant, PRICE),
+  6, async () => pay(merchant, PRICE, await makeQuote('/duel/report')));
+await both('1 XLM that no seller asked for', 0, () => capPay(cap.id, merchant, PRICE),
+  2, async () => pay(merchant, PRICE, await makeQuote('/duel/invented', S.Keypair.random())));
+await both('1 XLM to a stranger (both should stop this)', 2, () => capPay(cap.id, thief, PRICE),
+  3, async () => pay(thief, PRICE, await makeQuote('/duel/stranger')));
+await both('5 XLM to the seller, over the cap (both should stop this)', 1, () => capPay(cap.id, merchant, PRICE * 5n),
+  3, async () => pay(merchant, PRICE * 5n, await makeQuote('/duel/over')));
+
 const link = (kind, id) => `https://stellar.expert/explorer/testnet/${kind}/${id}`;
 rows.unshift({ label: 'Deploy the account (agent key, XLM, 20 XLM daily budget)', hash: ctx.st.deployTx, ok: true, owner: true },
   { label: 'Register the seller (price cap 2 XLM, 10 XLM a day)', hash: ctx.st.sellerTx, ok: true, owner: true });
 for (const r of rows.filter(r => r.hash)) r.ledger = (await RPC.getTransaction(r.hash).catch(() => ({}))).ledger ?? '';
 const via = facilitatorChoice().url || 'official @x402/stellar scheme, in process';
+const capWasm = crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'capwallet.wasm'))).digest('hex');
 const md = `# Testnet proof
 
 Run at ${new Date().toISOString()}. Contract [${ctx.st.contract}](${link('contract', ctx.st.contract)}), wasm \`${ctx.st.wasm}\`.
@@ -120,6 +156,16 @@ Refusals happen in simulation, so they have no transaction. "Moved" is the chang
 |---|---|---|---|---|---|
 ${rows.map(r => r.owner ? `| Owner: ${r.label} | | done | | [${r.hash.slice(0, 8)}…](${link('tx', r.hash)}) | ${r.ledger} |`
   : `| ${r.label} | ${r.expected ? `#${r.expected}` : 'paid'} | ${r.got ? `#${r.got}` : 'paid'}${r.ok ? '' : ' ⚠ ' + r.note.replaceAll('|', '/')} | ${r.moved} | ${r.hash ? `[${r.hash.slice(0, 8)}…](${link('tx', r.hash)})` : ''} | ${r.ledger ?? ''} |`).join('\n')}
+
+## Side by side
+
+The same agent key and the same facilitator, against [CapWallet](${link('contract', cap.id)}) ([source](baseline/src/lib.rs),
+wasm \`${capWasm}\`): recipient allowlist, 2 XLM per payment, 20 XLM a day. It is a minimal control written for this
+comparison, not any other project's contract.
+
+| What the agent tries | Cap + allowlist wallet | QuoteLock |
+|---|---|---|
+${duel.map(d => `| ${d.label} | ${d.control} | ${d.quoted} |`).join('\n')}
 `;
 fs.writeFileSync(path.join(ROOT, 'PROOF.md'), md);
 

@@ -29,11 +29,11 @@ It gives the buyer signed evidence, nothing more.
 
 ## Not stopped
 - A registered seller that sells useless data, or delivers nothing after being paid.
-- A flood of unpaid requests to the paywall. Each one runs the data function and can push older quotes out of memory,
-  so an honest buyer must ask again. No money is taken. Rate-limit it in production.
+- A flood of unpaid requests to the paywall from many addresses. Each one runs the data function and can push older
+  quotes out of memory. No money is taken. The built-in limit is per address; put a real one in front in production.
 - A registered seller that issues many quotes with different request hashes. Loss is bounded by that seller's daily budget.
-- The contract cannot see the HTTP request; the request hash is what the seller signed. It covers method and path,
-  not headers or a body.
+- The contract cannot see the HTTP request; the request hash is what the seller signed. It covers method, path
+  and body, not headers.
 - A stolen agent key together with a registered seller's cooperation, up to that seller's daily budget until revoked.
 - The daily budget follows UTC days, so up to two budgets can be spent around midnight.
 - A compromised owner key: it controls everything.

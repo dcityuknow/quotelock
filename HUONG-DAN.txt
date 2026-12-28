@@ -5,7 +5,7 @@ CHẠY (Windows 10/11, cần Internet; lần đầu tự tải thư viện, có 
 4. Mua dữ liệu, rồi thử các nút tấn công.
 
 CHỨNG MINH MỌI LUẬT: bấm đúp prove.bat (vài phút, có %). Nó tạo contract mới riêng,
-chạy đủ 10 luật trên testnet và ghi PROOF.md. Đọc dòng cuối: phải là "Every step behaved as expected".
+chạy đủ 10 luật trên testnet, rồi so với ví chỉ có cap + allowlist, và ghi PROOF.md. Đọc dòng cuối: phải là "Every step behaved as expected".
 Rồi đưa PROOF.md lên GitHub (thư mục proof/ chứa khoá và log, đã được .gitignore chặn).
 
 Facilitator hosted (tuỳ chọn, chưa thử thật): tạo facilitator-key.txt, dán API key testnet lấy tại
@@ -15,5 +15,8 @@ Sau khi chạy: file evidence.json chứa contract ID và các tx hash để dá
 KHÔNG đưa file .state.json lên GitHub (chứa khoá testnet).
 Nếu testnet bị reset: bấm "Làm lại từ đầu" rồi cài đặt lại.
 Bản contract mới sẽ tự yêu cầu cài đặt lại; làm lại bước 3 để lấy tx hash mới.
+
+MCP (tuỳ chọn): sau khi cài đặt và giữ run.bat đang chạy, thêm mcp.mjs vào cấu hình MCP của agent (xem README).
+MCP dùng thư mục node_modules mà run.bat đã tải và cần Node 22.12+ cài trên máy.
 
 AI agent thật (tuỳ chọn): tạo file key.txt cạnh run.bat, dán API key Anthropic vào, rồi chạy lại.

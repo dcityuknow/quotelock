@@ -20,7 +20,9 @@ export async function run(kind) {
   if (kind === 'retry') { if (!st.lastPath) return { ok: false, note: 'payFirst' }; const out = await buy(st.lastPath); return { ok: true, hash: out.txHash, dataHash: out.dataHash }; }
   if (kind === 'ai') return runAgent();
   const thief = kp('attacker').publicKey();
-  if (kind === 'tamper') return { ok: true, hash: await attack(thief, PRICE * 50n, await makeQuote('/api/data?x')) };   // injected "send 50 XLM here"
+  // Both stay under the 2 XLM cap, so a spending limit would not stop either one.
+  if (kind === 'overpay') return { ok: true, hash: await attack(kp('merchant').publicKey(), PRICE * 3n / 2n, await makeQuote('/api/data?z')) };
+  if (kind === 'tamper') return { ok: true, hash: await attack(thief, PRICE, await makeQuote('/api/data?x')) };   // injected "send it here instead"
   if (kind === 'fake') return { ok: true, hash: await attack(thief, PRICE, await makeQuote('/api/data?y', kp('attacker'), thief)) };
   throw new Error('unknown action');
 }

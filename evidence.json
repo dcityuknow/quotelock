@@ -3,6 +3,13 @@
   "contract": "CC56TQIXOUTMT724M2ZVLUFPHYZLURGAQCBSDVCQPWQKCKMAOBKOCOZ2",
   "log": [
     {
+      "kind": "pay",
+      "ok": true,
+      "hash": "eaf291424d9c08f406365eedfe94697cda85486fd0bbba11976659575c9a01df",
+      "dataHash": "6ca3be413b1e6d80cb3d33c81457a84ca0f4ac0e86025f3132d506f0610ecf66",
+      "at": "2026-12-27T11:32:17.381Z"
+    },
+    {
       "kind": "retry",
       "ok": false,
       "code": 6,

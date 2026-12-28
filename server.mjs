@@ -13,9 +13,12 @@ import { send } from './src/http.mjs';
 const { Asset, Networks } = S;
 
 let busy = false;
+async function balanceNow() {
+  if (st.ready) try { return Number((await RPC.getAssetBalance(st.contract, Asset.native(), Networks.TESTNET)).balanceEntry.amount) / 1e7; } catch {}
+  return null;
+}
 async function state() {
-  let balance = null;
-  if (st.ready) try { balance = Number((await RPC.getAssetBalance(st.contract, Asset.native(), Networks.TESTNET)).balanceEntry.amount) / 1e7; } catch {}
+  const balance = await balanceNow();
   return { ai: !!aiKey(), ready: !!st.ready, revoked: !!st.revoked, contract: st.contract, balance, progress, log: st.log };
 }
 
@@ -35,9 +38,10 @@ http.createServer(async (req, res) => {
       else if (kind === 'reset') { reset(); resetProgress(); }
       else {
         let entry;
+        const before = await balanceNow();   // shows on screen that a refused payment moved nothing
         try { entry = { kind, ...await run(kind) }; }
         catch (e) { entry = { kind, ok: false, code: e.code, refused: e.refused, note: e.message.split('\n')[0].slice(0, 160) }; }
-        st.log.unshift({ ...entry, at: new Date().toISOString() }); save();
+        st.log.unshift({ ...entry, before, after: await balanceNow(), at: new Date().toISOString() }); save();
       }
       send(res, 200, await state());
     } finally { busy = false; }

@@ -7,6 +7,7 @@ use soroban_sdk::{contract, contractimpl, testutils::Ledger, xdr, Address, IntoV
 use soroban_sdk::xdr::{Limits, ReadXdr};
 
 const WASM: &[u8] = include_bytes!("../../../quotelock.wasm");
+const CAP_WASM: &[u8] = include_bytes!("../../../capwallet.wasm");
 const FIXTURES: &str = include_str!("fixtures.json");
 const X: i128 = 10_000_000;
 
@@ -76,4 +77,22 @@ fn javascript_signed_payments_against_the_shipped_wasm() {
     assert_eq!(submit(&e, "paid_again"), 5);
     assert_eq!(submit(&e, "same_request"), 6);
     assert_eq!(moved(), X);
+}
+
+/// The control for the testnet side-by-side run: the same client against a cap + allowlist wallet.
+#[test]
+fn a_cap_and_allowlist_wallet_pays_what_quotelock_refuses() {
+    let e = Env::default();
+    e.ledger().set_sequence_number(1000);
+    e.ledger().set_network_id(e.crypto().sha256(&Bytes::from_slice(&e, b"Test SDF Network ; September 2015")).to_array());
+    let agent = BytesN::from_array(&e, &SigningKey::from_bytes(&[1; 32]).verifying_key().to_bytes());
+    let (wallet, token) = (at(&e, 8), at(&e, 4));
+    e.register_at(&token, Token, ());
+    e.mock_all_auths();
+    e.register_at(&wallet, CAP_WASM, (agent, token.clone(), at(&e, 5), 2 * X, 20 * X));
+    assert_eq!(submit(&e, "cap_stranger"), 2);
+    assert_eq!(submit(&e, "cap_over"), 1);
+    assert_eq!(submit(&e, "cap_overpay"), 0);
+    assert_eq!(submit(&e, "cap_again"), 0);
+    assert_eq!(TokenClient::new(&e, &token).moved(), X * 5 / 2);
 }

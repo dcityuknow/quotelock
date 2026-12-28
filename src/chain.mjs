@@ -24,6 +24,14 @@ async function submit(source, op, prepared) {
   if (res.status !== 'SUCCESS') throw new Error(`transaction ${res.status}: ${sent.hash}`);
   return { hash: sent.hash, value: res.returnValue };
 }
+/** Upload a wasm file from the repository root and create one contract from it. */
+export async function deploy(file, args, source = kp('owner')) {
+  const wasm = fs.readFileSync(path.join(ROOT, file));
+  await submit(source, Operation.uploadContractWasm({ wasm }));
+  const made = await submit(source, Operation.createCustomContract({ address: new Address(source.publicKey()), wasmHash: hash(wasm),
+    salt: crypto.randomBytes(32), constructorArgs: args }));
+  return { id: Address.fromScVal(made.value).toString(), hash: made.hash };
+}
 export const call = (source, contract, fn, ...args) => submit(source, Operation.invokeContractFunction({ contract, function: fn, args }));
 
 export async function setup() {

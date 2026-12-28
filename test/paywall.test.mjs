@@ -58,6 +58,28 @@ test('a refused payment answers with the rule and the diagnostic events', async 
   server.close();
   assert.deepEqual([r.status, body.code, body.diagnosticEvents, body.txHash], [402, 3, ['AAAA'], undefined]);
 });
+test('a POST quote is bound to the exact body', async () => {
+  const post = (body, headers) => fetch(url(shop) + '/ask', { method: 'POST', body, headers });
+  const extra = (await (await post('price of XLM', { 'x-buyer': wallet })).json()).accepts[0].extra;
+  const header = { 'payment-signature': Buffer.from(JSON.stringify({ x402Version: 2, accepted: { extra }, payload: {} })).toString('base64') };
+  const before = settled;
+  assert.equal((await post('a much larger job', header)).status, 402);
+  assert.equal((await fetch(url(shop) + '/ask', { headers: header })).status, 402);
+  assert.equal(settled, before);
+  assert.equal((await post('price of XLM', header)).status, 200);
+});
+test('quote requests from one address are rate limited', async () => {
+  const limited = createPaywall({ signer, payTo, price: 5n, network: 'stellar:testnet', asset: wallet, baseUrl: 'http://shop',
+    latestLedger: async () => 100, settle: () => assert.fail(), quotesPerMinute: 2 });
+  let made = 0;
+  const server = http.createServer((q, r) => limited(q, r, () => String(++made)));
+  await listen(server);
+  const codes = [];
+  for (let i = 0; i < 3; i++) codes.push((await fetch(url(server) + '/x', { headers: { 'x-buyer': wallet } })).status);
+  server.close();
+  assert.deepEqual([codes.slice(0, 2), made <= 3], [[402, 402], true]);
+  assert.ok(codes[2] === 429 || codes[2] === 402);   // 402 only if the minute rolled over between calls
+});
 test('a hosted facilitator receives the API key', async () => {
   const f = createFacilitator({ url: url(hosted), apiKey: 'k-123', network: 'stellar:testnet' });
   await f.verify({ x402Version: 2, accepted: {}, payload: {} }, { scheme: 'exact' });

@@ -38,21 +38,21 @@ export function createSigner({ account, agent, network, asset, maxAmount, latest
   }));
 
   /** Ask, receive 402, check the quote against what was asked, sign, ask again with PAYMENT-SIGNATURE. */
-  async function buy(url) {
-    const client = http402();
-    const first = await fetch(url, { headers: { 'x-buyer': account } });
-    if (first.status !== 402) throw new Error('expected 402');
+  async function buy(url, { method = 'GET', body, headers = {} } = {}) {
+    const client = http402(), request = { method, body, redirect: 'error' };
+    const first = await fetch(url, { ...request, headers: { ...headers, 'x-buyer': account } });
+    if (first.status !== 402) throw new Error(`expected 402, got ${first.status}`);
     const required = client.getPaymentRequiredResponse(n => first.headers.get(n), await first.json());
     const { quote } = required.accepts[0].extra;
     const { pathname, search } = new URL(url);
-    if (quote.request !== reqHash(pathname + search) || quote.buyer !== account) throw new Error('quote is for another request or wallet');
+    if (quote.request !== reqHash(pathname + search, method, Buffer.from(body ?? '')) || quote.buyer !== account) throw new Error('quote is for another request or wallet');
     const payload = await client.createPaymentPayload(required);
-    const paid = await fetch(url, { headers: client.encodePaymentSignatureHeader(payload) });
-    const body = await paid.json();
-    if (!paid.ok) throw Object.assign(new Error(body.error), { code: body.code, refused: body.refused, diagnosticEvents: body.diagnosticEvents });
+    const paid = await fetch(url, { ...request, headers: { ...headers, ...client.encodePaymentSignatureHeader(payload) } });
+    const answer = await paid.json();
+    if (!paid.ok) throw Object.assign(new Error(answer.error), { code: answer.code, refused: answer.refused, diagnosticEvents: answer.diagnosticEvents });
     // Paid already: a mismatch cannot be refunded, but the seller's signature proves what was promised.
-    if (sha(body.data) !== quote.response) throw new Error(`paid, but the data differs from the signed commitment (tx ${body.txHash})`);
-    return { ...body, dataHash: quote.response };   // verified: the data hashes to what the seller signed
+    if (sha(answer.data) !== quote.response) throw new Error(`paid, but the data differs from the signed commitment (tx ${answer.txHash})`);
+    return { ...answer, dataHash: quote.response };   // verified: the data hashes to what the seller signed
   }
   return { scheme, buy };
 }

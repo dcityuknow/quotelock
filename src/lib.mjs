@@ -18,6 +18,12 @@ export function signTransfer({ account, token, to, amount, ...auth }) {
 }
 /** Same signature over any token call. Only `transfer` is accepted by the contract. */
 export function signCall({ account, token, fn, args, quote, sellerSig, agent, expiration }) {
+  return authEntry({ account, token, fn, args, expiration, sign: payload => struct({
+    agent_sig: bytes(agent.sign(hash(Buffer.concat([payload, quoteHash(quote)])))),
+    quote: quoteVal(quote), seller_sig: bytes(Buffer.from(sellerSig, 'base64')) }) });
+}
+/** A Soroban auth entry for one token call. `sign(payload)` returns whatever the account's __check_auth expects. */
+export function authEntry({ account, token, fn, args, expiration, sign }) {
   const invocation = new xdr.SorobanAuthorizedInvocation({
     function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(new xdr.InvokeContractArgs({
       contractAddress: new Address(token).toScAddress(), functionName: fn, args })),
@@ -25,8 +31,7 @@ export function signCall({ account, token, fn, args, quote, sellerSig, agent, ex
   const nonce = xdr.Int64.fromString(String(Math.floor(Math.random() * 9e15)));
   const payload = hash(xdr.HashIdPreimage.envelopeTypeSorobanAuthorization(new xdr.HashIdPreimageSorobanAuthorization({
     networkId: hash(Buffer.from(Networks.TESTNET)), nonce, signatureExpirationLedger: expiration, invocation })).toXDR());
-  const signature = struct({ agent_sig: bytes(agent.sign(hash(Buffer.concat([payload, quoteHash(quote)])))),
-    quote: quoteVal(quote), seller_sig: bytes(Buffer.from(sellerSig, 'base64')) });
+  const signature = sign(payload);
   return new xdr.SorobanAuthorizationEntry({ rootInvocation: invocation,
     credentials: xdr.SorobanCredentials.sorobanCredentialsAddress(new xdr.SorobanAddressCredentials({
       address: new Address(account).toScAddress(), nonce, signatureExpirationLedger: expiration, signature })) });

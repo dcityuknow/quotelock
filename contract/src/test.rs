@@ -182,4 +182,5 @@ fn client(t: &T) -> QuoteLockClient<'_> { QuoteLockClient::new(&t.e, &t.id) }
     for (i, x) in got.iter().enumerate() { assert_eq!(x, u8::from_str_radix(&want[i * 2..i * 2 + 2], 16).unwrap()); }
 }
 
+mod fuzz;
 mod wasm;

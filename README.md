@@ -25,6 +25,11 @@ looping agent holds a valid key, and still cannot change the recipient or the am
 This compares each mechanism on its own; real products may combine them. A registered seller can still sign a bad
 price, up to its price cap.
 
+**Run it, do not take the table's word.** `npm run prove` also deploys [CapWallet](baseline/src/lib.rs), a minimal wallet
+with a recipient allowlist, a per-payment cap and a daily budget, and gives the same agent key the same asks against
+both contracts. `PROOF.md` records each result with its transaction. The same comparison runs offline on the Soroban
+test host (`a_cap_and_allowlist_wallet_pays_what_quotelock_refuses`).
+
 ## How to run
 Node 22.12+. On Windows, double-click `run.bat` (demo) or `prove.bat` (testnet proof).
 
@@ -36,8 +41,34 @@ npm run prove      # run every rule on testnet, write PROOF.md
 
 ## Verified on testnet
 <!-- proof:start -->
-**This version of the contract has no recorded testnet run in this repository yet.** `npm run prove` deploys a fresh
-contract, runs each step and fills this section with the contract id and transaction links.
+Run at 2026-12-28T02:20:38.457Z. Contract [CD6ZES5AVOWZOSQF7KBCFUIANDJLPNDFIZYFSGQOBSFKYQLBZN36RTEA](https://stellar.expert/explorer/testnet/contract/CD6ZES5AVOWZOSQF7KBCFUIANDJLPNDFIZYFSGQOBSFKYQLBZN36RTEA). **Every step behaved as expected**.
+Refused payments stop at simulation, so they have no transaction. Full record: [PROOF.md](PROOF.md).
+
+| Step | Expected | Got | Transaction |
+|---|---|---|---|
+| Owner: Deploy the account (agent key, XLM, 20 XLM daily budget) |  | done | [b160737c…](https://stellar.expert/explorer/testnet/tx/b160737c3fbc08e20e5c8e84ba02651845167d60d0655df8895881f20e1fe81b) |
+| Owner: Register the seller (price cap 2 XLM, 10 XLM a day) |  | done | [e06b9ebf…](https://stellar.expert/explorer/testnet/tx/e06b9ebf0b9ccf935ea6c07677f5ffed642c6e46225eed5254003c519bcd4b27) |
+| Pay the quoted price | paid | paid | [378f5397…](https://stellar.expert/explorer/testnet/tx/378f5397e5eed0cf997ebd920f7f7db5a12ac0eb7bd8db478199b551eae6097d) |
+| Replay the same quote | #5 | #5 | none |
+| Pay the same request again with a new quote | #6 | #6 | none |
+| Send 50 XLM to an attacker | #3 | #3 | none |
+| Quote from an unregistered seller | #2 | #2 | none |
+| Expired quote | #4 | #4 | none |
+| Quote above the seller price cap | #7 | #7 | none |
+| Allow the attacker to spend (approve) | #9 | #9 | none |
+| Owner: Register a seller with a 1 XLM daily budget |  | done | [f8ddeb43…](https://stellar.expert/explorer/testnet/tx/f8ddeb43ae6073328c41e54662c333b41ba9ab5ba6fc8eb4ecbfbc26f1965a68) |
+| First payment to that seller | paid | paid | [08358a62…](https://stellar.expert/explorer/testnet/tx/08358a624de300eaad1dc7ff2982de88db28febe33ecf3b250996c7bdb6420b6) |
+| Second payment to that seller | #10 | #10 | none |
+| Owner: Lower the total daily budget to 2 XLM |  | done | [aca20a40…](https://stellar.expert/explorer/testnet/tx/aca20a40622aa248a31b1b828cb39a9b32c271ec7937d3a9f0231cc5740f2427) |
+| Payment over the total daily budget | #8 | #8 | none |
+| Owner: Restore the total daily budget |  | done | [0002de95…](https://stellar.expert/explorer/testnet/tx/0002de952cefef5facbe373c7fe82d55f8ec434961ce273fb54a0cda9fa14045) |
+| Owner: Remove the second seller |  | done | [f4e6a01b…](https://stellar.expert/explorer/testnet/tx/f4e6a01b2972ab6d99cc2a7a23eb8464d0fa28b05a5afa572163d613b8391768) |
+| Pay a removed seller | #2 | #2 | none |
+| Owner: Revoke the agent |  | done | [4ad1cc25…](https://stellar.expert/explorer/testnet/tx/4ad1cc258fe1ab6d9b828cd5be970678bb14707b45d46274cea9ae398d075259) |
+| Pay while revoked | #1 | #1 | none |
+| Owner: Restore the agent |  | done | [8009afae…](https://stellar.expert/explorer/testnet/tx/8009afae598ca038f24ac286225eee90c9d270421ab310b123e38894b1b858b4) |
+| Pay after the agent is restored | paid | paid | [cd20094d…](https://stellar.expert/explorer/testnet/tx/cd20094d2cc54aec23f79d39259870d54b9a9c7cd497c538a8167f41f8a70fc4) |
+| Buy data over HTTP (402, sign, settle); data matches the signed response hash | paid | paid | [1c5968d7…](https://stellar.expert/explorer/testnet/tx/1c5968d7a342678b04831ecd27ba395d3a3f9d33cb8ea2709515be477545fa90) |
 <!-- proof:end -->
 
 ## Rules enforced
@@ -73,23 +104,38 @@ The daily budgets follow the ledger's consensus timestamp (UTC days), not any lo
 - Testnet prototype, unaudited, not yet validated with real users. Keys live in `.state.json`.
 - Seller, facilitator, agent and owner run in one process in the demo.
 - It cannot judge whether the data is good.
-- The "same request" rule hashes method and path only. A loop that changes the URL is bounded by the daily budgets.
-- The seller middleware accepts only QuoteLock payments, not ordinary x402 wallets, and does not rate-limit quote requests.
+- The "same request" rule covers method, path and body, not headers. A loop that changes them is bounded by the daily budgets.
+- The seller middleware accepts only QuoteLock payments, not ordinary x402 wallets. It produces the data before payment;
+  its rate limit is per client address, in memory.
 - Refused payments fail at simulation, so they have no transaction hash.
 - "Spent today" in the UI is counted from the local log, not read from the contract.
 
 ## What else has been checked
 | Claim | How |
 |---|---|
-| The rules | 27 Rust tests |
+| The rules | 29 Rust tests |
+| The contract agrees with a separately written model of the rules on about 5,000 random payments | `contract/src/test/fuzz.rs` |
+| The control wallet behaves as described | 2 Rust tests in `baseline/` |
 | Authorisations signed by the JavaScript client pass, or are refused with the right rule, on the shipped `quotelock.wasm` | `contract/src/test/wasm.rs`, on the Soroban test host with a stand-in token |
-| Seller middleware, client, facilitator wiring | 16 JavaScript tests against an offline RPC stand-in, which does not run the contract |
+| Seller middleware, client, facilitator wiring, MCP server | 19 JavaScript tests against an offline RPC stand-in, which does not run the contract |
 
 Not verified: a hosted facilitator and the live AI agent against the real model API.
 
 ## Sell data with QuoteLock
-[`src/paywall.mjs`](src/paywall.mjs) puts a price on any GET endpoint; [`examples/weather-api.mjs`](examples/weather-api.mjs)
+[`src/paywall.mjs`](src/paywall.mjs) puts a price on any GET or POST endpoint, bound to the exact body; [`examples/weather-api.mjs`](examples/weather-api.mjs)
 is a complete paid API. The buyer's owner registers the seller key, a price cap and a daily budget.
+
+The wire format is in [SPEC.md](SPEC.md).
+
+## Use it from an AI agent (MCP)
+[`mcp.mjs`](mcp.mjs) is an MCP server with two tools, `quotelock_status` and `quotelock_buy`. The agent gets no key, and
+the contract decides what may be paid. Set up the wallet and keep the demo server running (it is the sample seller), then add:
+
+```json
+{ "mcpServers": { "quotelock": { "command": "node", "args": ["<this folder>/mcp.mjs"] } } }
+```
+Only the demo origin is allowed unless `QUOTELOCK_ALLOW_ORIGINS` lists others. Tested with a scripted MCP client, not yet
+with a desktop agent app.
 
 ## Response hash
 The quote carries the hash of the data the seller promises. After paying, the buyer hashes what arrived and compares.
@@ -109,9 +155,10 @@ which may refuse smart-account payments or their fee.
 · (Rust 1.91.1, pinned in `contract/rust-toolchain.toml`).
 Rebuild the wasm: `cargo build --release --target wasm32v1-none` in `contract/`, then copy it to the repo root.
 The committed wasm was built from the same source with a distribution build of Rust 1.91.1, so a rebuild may not be byte-identical.
+`capwallet.wasm` (the control) was built from `baseline/` with a distribution build of Rust 1.97 and `-Z build-std`.
 
 ## Layout
-`contract/` Soroban account · `src/paywall.mjs` seller middleware · `src/signer.mjs` smart-account buyer · `src/facilitator.mjs` · `src/x402.mjs` demo wiring ·
+`contract/` Soroban account · `baseline/` control wallet for the comparison · `mcp.mjs` MCP server · `src/paywall.mjs` seller middleware · `src/signer.mjs` smart-account buyer · `src/facilitator.mjs` · `src/x402.mjs` demo wiring ·
 `src/chain.mjs` deploy · `prove.mjs` testnet proof · `server.mjs` demo HTTP routes · `ui/` React + Tailwind
 (`cd ui && npm ci && npm run build`; the built page is committed).
 

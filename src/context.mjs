@@ -16,6 +16,8 @@ export let st = fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE)) : { lo
 // A state saved for an older contract build is dropped (keys are kept), so setup deploys the new one.
 export const WASM = Buffer.from(hash(fs.readFileSync(path.join(ROOT, 'quotelock.wasm')))).toString('hex');
 if (st.ready && st.wasm !== WASM) st = { log: [], keys: st.keys };
+/** For long-lived readers (the MCP server): pick up a setup, revoke or reset made by the demo server. */
+export const load = () => { if (fs.existsSync(STATE)) st = JSON.parse(fs.readFileSync(STATE)); };
 export const reset = () => { st = { log: [] }; save(); };
 export function save() {
   fs.writeFileSync(STATE, JSON.stringify(st, null, 2));

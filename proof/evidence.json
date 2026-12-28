@@ -1,0 +1,11 @@
+{
+  "network": "testnet",
+  "contract": "CD6ZES5AVOWZOSQF7KBCFUIANDJLPNDFIZYFSGQOBSFKYQLBZN36RTEA",
+  "log": [
+    {
+      "kind": "deploy",
+      "ok": true,
+      "hash": "b160737c3fbc08e20e5c8e84ba02651845167d60d0655df8895881f20e1fe81b"
+    }
+  ]
+}
