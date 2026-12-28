@@ -23,5 +23,8 @@ export function save() {
   fs.writeFileSync(STATE, JSON.stringify(st, null, 2));
   fs.writeFileSync(path.join(DIR, 'evidence.json'), JSON.stringify({ network: 'testnet', contract: st.contract, log: st.log }, null, 2));
 }
-export const kp = n => Keypair.fromSecret(st.keys[n]);
+let walletSign;
+/** The hosted page lets a browser wallet own the account: sign(xdr) returns the signed xdr. */
+export const useOwner = sign => { walletSign = sign; };
+export const kp = n => n === 'owner' && st.wallet ? { publicKey: () => st.wallet, signXdr: walletSign } : Keypair.fromSecret(st.keys[n]);
 export const sha = text => Buffer.from(hash(Buffer.from(text))).toString('hex');

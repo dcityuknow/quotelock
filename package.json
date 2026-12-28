@@ -7,7 +7,8 @@
     "start": "node server.mjs",
     "prove": "node prove.mjs",
     "check-proof": "node check-proof.mjs",
-    "test:contract": "cd contract && cargo test"
+    "test:contract": "cd contract && cargo test",
+    "build:web": "node web/build.mjs"
   },
   "keywords": [],
   "author": "",

@@ -15,9 +15,10 @@ async function submit(source, op, prepared) {
   let tx = prepared;
   if (!tx) {
     const account = await RPC.getAccount(source.publicKey());
-    tx = await RPC.prepareTransaction(new TransactionBuilder(account, { fee: '1000', networkPassphrase: Networks.TESTNET }).addOperation(op).setTimeout(60).build());
+    tx = await RPC.prepareTransaction(new TransactionBuilder(account, { fee: '1000', networkPassphrase: Networks.TESTNET }).addOperation(op).setTimeout(source.signXdr ? 300 : 60).build());   // a person needs time to approve
   }
-  tx.sign(source);
+  if (source.signXdr) tx = TransactionBuilder.fromXDR(await source.signXdr(tx.toXDR()), Networks.TESTNET);
+  else tx.sign(source);
   const sent = await RPC.sendTransaction(tx);
   if (sent.status !== 'PENDING') throw new Error(`send ${sent.status}`);
   const res = await RPC.pollTransaction(sent.hash, { attempts: 30 });

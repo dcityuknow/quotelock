@@ -6,6 +6,7 @@ export default function Tour({ t, step, setStep }) {
   useLayoutEffect(() => {
     if (step < 0) return setBox(null);
     const el = document.getElementById('s' + (step + 1));
+    if (!el) return setStep(-1);   // before setup only the first step has something to point at
     el.scrollIntoView({ block: 'center' });
     const measure = () => setBox(el.getBoundingClientRect());
     measure(); addEventListener('resize', measure); addEventListener('scroll', measure, true);

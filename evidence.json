@@ -1,105 +1,11 @@
 {
   "network": "testnet",
-  "contract": "CC56TQIXOUTMT724M2ZVLUFPHYZLURGAQCBSDVCQPWQKCKMAOBKOCOZ2",
+  "contract": "CALHNFBEBB3MZRL7W5G7A5POJUUMKVBSOE34BOJLNC34YWHLZYJNG4OM",
   "log": [
-    {
-      "kind": "pay",
-      "ok": true,
-      "hash": "eaf291424d9c08f406365eedfe94697cda85486fd0bbba11976659575c9a01df",
-      "dataHash": "6ca3be413b1e6d80cb3d33c81457a84ca0f4ac0e86025f3132d506f0610ecf66",
-      "at": "2026-12-27T11:32:17.381Z"
-    },
-    {
-      "kind": "retry",
-      "ok": false,
-      "code": 6,
-      "refused": true,
-      "note": "HostError: Error(Auth, InvalidAction)",
-      "at": "2026-12-27T04:25:36.325Z"
-    },
-    {
-      "kind": "fake",
-      "ok": false,
-      "code": 2,
-      "refused": true,
-      "note": "HostError: Error(Auth, InvalidAction)",
-      "at": "2026-12-27T04:25:33.014Z"
-    },
-    {
-      "kind": "pay",
-      "ok": true,
-      "hash": "485caba3a7095645e60ef8432c6f5c35bde79d77f45a326523bac78a78c9d70b",
-      "dataHash": "3811b124925933cde4e5e2d324b2424bedb4667982c467f7986ed2bd4fe2ad5e",
-      "at": "2026-12-27T04:24:41.870Z"
-    },
-    {
-      "kind": "pay",
-      "ok": true,
-      "hash": "12b12b070a3d411b72d6e872c78c41f583e14f57f1abb33ecd069549f005a511",
-      "dataHash": "a02c63872a34a4577d917169f6d5007175dbeb7d5e502d49f1f6b8f201fb7ee3",
-      "at": "2026-12-27T04:24:31.759Z"
-    },
-    {
-      "kind": "pay",
-      "ok": true,
-      "hash": "fd3899ba3b943f3a1e8a8391c4bc6c420a773e82603388e6cc5bc73617da5498",
-      "dataHash": "8062a4089bd7093ba8ce1bfbad1d50a43a262bca66691b28e2e7a37991e1690a",
-      "at": "2026-12-27T04:21:27.932Z"
-    },
-    {
-      "kind": "fake",
-      "ok": false,
-      "code": 2,
-      "refused": true,
-      "note": "HostError: Error(Auth, InvalidAction)",
-      "at": "2026-12-27T04:13:25.573Z"
-    },
-    {
-      "kind": "pay",
-      "ok": true,
-      "hash": "39ff1bf49634fed788d4354fbf5339f16c2ab756d7e649907e11502c400660eb",
-      "at": "2026-12-27T04:13:11.730Z"
-    },
-    {
-      "kind": "tamper",
-      "ok": false,
-      "code": 3,
-      "refused": true,
-      "note": "HostError: Error(Auth, InvalidAction)",
-      "at": "2026-12-27T04:03:47.362Z"
-    },
-    {
-      "kind": "retry",
-      "ok": false,
-      "code": 6,
-      "refused": true,
-      "note": "HostError: Error(Auth, InvalidAction)",
-      "at": "2026-12-27T04:03:41.786Z"
-    },
-    {
-      "kind": "fake",
-      "ok": false,
-      "code": 2,
-      "refused": true,
-      "note": "HostError: Error(Auth, InvalidAction)",
-      "at": "2026-12-27T04:03:38.357Z"
-    },
-    {
-      "kind": "pay",
-      "ok": true,
-      "hash": "8c28a61e264f253a5a2c9aee689ecaae2431315ecdc943b1ec4030e84b878bdf",
-      "at": "2026-12-27T04:03:22.533Z"
-    },
-    {
-      "kind": "pay",
-      "ok": true,
-      "hash": "8f0d0908c07d39366a5d62635ec7041faa0409d2b7c59d07a9a9710cc7f3836f",
-      "at": "2026-12-27T04:00:46.325Z"
-    },
     {
       "kind": "deploy",
       "ok": true,
-      "hash": "662b50f9cedc4f639358d6d4af1cd92647439750abefdd48deb1314f0d3602af"
+      "hash": "7097c1eac907bdfea637a7fcfd0384dd030d7c0426b687329c82bb5f192b6c2a"
     }
   ]
 }

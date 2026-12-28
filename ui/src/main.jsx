@@ -24,7 +24,8 @@ function App() {
   const [dark, setDark] = useState(load('ql-theme') !== 'light');
   const [busy, setBusy] = useState(null);
   const [progress, setProgress] = useState(0);
-  const [step, setStep] = useState(load('toured') ? -1 : 0);
+  const [step, setStep] = useState(-1);
+  const [tab, setTab] = useState('tabDemo');
   const t = translator(lang), { ready, revoked, contract, log } = data, last = log[0];
   useSpotlight();
 
@@ -44,31 +45,30 @@ function App() {
 
   return <div className="min-h-screen font-sans text-ink">
     <Backdrop />
-    <Header {...{ t, lang, setLang, dark, setDark }} onGuide={() => setStep(0)} onReset={() => run('reset')} busy={!!busy} />
-    <main className="mx-auto max-w-[1360px] space-y-3 px-4 py-3 sm:px-6">
-      <div className="enter grid items-center gap-3 lg:grid-cols-12">
-        <div className="lg:col-span-5"><p className="hero text-2xl font-extrabold tracking-tight xl:text-[34px] xl:leading-[1.15]">{t('headline')}</p><p className="mt-1 text-sm text-mute">{t('sub')}</p></div>
-        <div className="lg:col-span-7"><Flow t={t} busy={busy} last={last} /></div>
-      </div>
-      <div className="enter" style={{ animationDelay: '.08s' }}><StatusBar {...{ t, data, busy, progress, run }} /></div>
-      <div className="enter grid items-start gap-4 lg:grid-cols-12" style={{ animationDelay: '.16s' }}>
+    <Header {...{ t, lang, setLang, dark, setDark }} onGuide={() => { setTab('tabDemo'); setStep(0); }} onReset={() => run('reset')} busy={!!busy} />
+    <nav className="mx-auto flex max-w-[1100px] gap-1 overflow-x-auto border-b border-line px-4 sm:px-6">
+      {['tabDemo', 'tabOwner', 'tabLog', 'tabHow'].map(k => <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}
+        className={`whitespace-nowrap border-b-2 px-4 py-3 text-sm font-bold transition ${tab === k ? 'border-accent text-ink' : 'border-transparent text-mute hover:text-ink'}`}>{t(k)}</button>)}
+    </nav>
+    <main className="mx-auto max-w-[1100px] space-y-4 px-4 py-5 sm:px-6">
+      {tab === 'tabDemo' && <div className="space-y-4">
+        {!ready && <div className="text-center"><p className="hero text-2xl font-extrabold tracking-tight sm:text-3xl">{t('headline')}</p><p className="mx-auto mt-2 max-w-2xl text-sm text-mute">{t('sub')}</p></div>}
+        <Flow t={t} busy={busy} last={last} />
+      </div>}
+      {(tab === 'tabDemo' || tab === 'tabOwner') && <StatusBar {...{ t, data, busy, progress, run }} />}
+      {/* The hosted page puts its wallet controls here (web/wallet.mjs), so this element always stays mounted. */}
+      <div id="owner-panel" hidden={tab !== 'tabOwner'} />
+      {tab === 'tabDemo' && ready && <div className="grid items-start gap-4 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-7">
           <BuyCard {...actions} />
           <AttackDeck {...actions} revoked={revoked} hasAi={data.ai} paidOnce={log.some(x => x.kind === 'pay' && x.ok)} />
         </div>
-        <aside id="s4" className="space-y-4 lg:sticky lg:top-20 lg:col-span-5">
+        <aside id="s4" className="space-y-4 lg:sticky lg:top-24 lg:col-span-5">
           <Verdict t={t} last={last} busy={busy && !['setup', 'reset'].includes(busy)} />
-          <QuotePanel t={t} contract={contract} ready={ready} />
         </aside>
-      </div>
-      <div className="grid items-start gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-7"><Compare t={t} /></div>
-        <div className="lg:col-span-5"><SellerPath t={t} /></div>
-      </div>
-      <div className="grid items-start gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-7"><Evidence t={t} log={log} /></div>
-        <div className="space-y-4 lg:col-span-5"><RuleGrid t={t} active={!busy && last && !last.ok ? last.code : 0} /><ThreatModel t={t} /></div>
-      </div>
+      </div>}
+      {tab === 'tabLog' && <><Evidence t={t} log={log} /><QuotePanel t={t} contract={contract} ready={ready} /></>}
+      {tab === 'tabHow' && <><Compare t={t} /><SellerPath t={t} /><RuleGrid t={t} active={0} /><ThreatModel t={t} /></>}
     </main>
     <Tour t={t} step={step} setStep={setStep} />
   </div>;
