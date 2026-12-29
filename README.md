@@ -6,7 +6,7 @@ A Soroban smart account for agents that buy over x402. A prompt-injected or loop
 cannot change the recipient or the amount of a signed quote, pay a seller its owner never registered, or pay the same
 request twice within about five minutes. Stellar testnet, unaudited.
 
-**[Live demo](https://dcityuknow.github.io/quotelock/)** (testnet, runs in your browser) · [Testnet proof](PROOF.md) · [Threat model](THREAT_MODEL.md)
+**[Live demo](https://quotelock-keng.vercel.app/demo/)** (testnet, runs in your browser) · [Testnet proof](PROOF.md) · [Threat model](THREAT_MODEL.md)
 
 Same agent key, same requests, on testnet:
 
