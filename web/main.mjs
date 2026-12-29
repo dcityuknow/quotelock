@@ -2,8 +2,7 @@
 import { api } from '../src/api.mjs';
 import { mountOwnerPanel } from './wallet.mjs';
 
-// Visitors to the hosted page start in English, and without the live-AI card: it needs a key file a web page does not have.
-try { localStorage.lang ??= 'en'; } catch {}
+// The hosted page has no live-AI card: it needs a key file a web page does not have.
 document.head.append(Object.assign(document.createElement('style'), { textContent: '.ai-border{display:none!important}' }));
 
 mountOwnerPanel();
