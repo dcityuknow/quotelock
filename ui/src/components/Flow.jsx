@@ -11,7 +11,7 @@ export default function Flow({ t, busy, last }) {
   if (BUSY_KINDS.includes(busy)) state = 'busy';
   else if (!busy && last && isPayment(last)) state = outcome(last) === 'ok' && last.hash ? 'ok' : outcome(last) === 'blocked' ? 'blocked' : 'idle';
 
-  return <Card className={`flow flow-${state} px-4 py-3`} aria-hidden="true">
+  return <Card className={`flow flow-${state} orbit px-4 py-5`} aria-hidden="true">
     <div key={(last?.at ?? '') + state} className="flex items-start">{NODES.map(([icon, label], i) => {
       const lit = state === 'ok' || (state === 'blocked' && i < 2), stop = state === 'blocked' && i === 2;
       return <React.Fragment key={label}>

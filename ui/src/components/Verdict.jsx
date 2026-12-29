@@ -41,7 +41,7 @@ export default function Verdict({ t, unit, last, busy, running }) {
   const shell = 'min-h-[300px] flex-1 p-6';   // fills the column beside the buttons
   if (busy) return <Running t={t} kind={busy} running={running} className={shell} />;
   if (!last) return <Card className={`${shell} grid place-items-center text-center`}>
-    <div><Icon name="lock" className="mx-auto h-10 w-10 text-mute" /><h3 className="mt-3 font-bold">{t('idle')}</h3><p className="mt-1 text-sm text-mute">{t('idleText')}</p></div></Card>;
+    <div><div className="vault"><i /><i /><i /><Icon name="lock" className="h-9 w-9" /></div><h3 className="mt-3 font-bold">{t('idle')}</h3><p className="mt-1 text-sm text-mute">{t('idleText')}</p></div></Card>;
 
   const o = outcome(last), [fg, bg, frame, icon] = TONE[o];
   const title = o === 'blocked' ? t('rejected') : o === 'error' ? t('failed') : isPayment(last) && last.hash ? t('matched') : t('okText');

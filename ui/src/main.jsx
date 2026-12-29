@@ -76,7 +76,7 @@ function App() {
     </nav>
     <main className="mx-auto max-w-[1100px] space-y-4 px-4 py-5 sm:px-6">
       {tab === 'tabDemo' && <div className="space-y-4">
-        {!ready && <div className="text-center"><p className="hero text-2xl font-extrabold tracking-tight sm:text-3xl">{t('headline')}</p><p className="mx-auto mt-2 max-w-2xl text-sm text-mute">{t('sub')}</p></div>}
+        <div className="stage"><p className="hero">{t('headline')}</p><p className="mx-auto mt-3 max-w-2xl text-sm text-mute sm:text-base">{t('sub')}</p></div>
         <Flow t={t} busy={busy} last={last} />
       </div>}
       {(tab === 'tabDemo' || tab === 'tabOwner') && <>
