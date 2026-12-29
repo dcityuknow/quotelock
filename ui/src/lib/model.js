@@ -13,9 +13,9 @@ export const reasonText = (t, x) => x.note === 'payFirst' ? t('payFirst')
   : outcome(x) === 'blocked' ? (x.code ? t('r' + x.code) : t('noRule')) : x.note;
 
 /** Successful purchases since 00:00 UTC, the same day boundary the contract uses. */
-export function spentToday(log) {
+export function spentToday(log, price = PRICE_XLM) {
   const today = new Date().toISOString().slice(0, 10);
-  return log.filter(x => x.ok && x.hash && x.at?.startsWith(today) && isPayment(x)).length * PRICE_XLM;
+  return log.filter(x => x.ok && x.hash && x.at?.startsWith(today) && isPayment(x)).length * Math.round(price * 1e7) / 1e7;
 }
 export const short = (s, n = 6) => `${s.slice(0, n)}…${s.slice(-n)}`;
 export const explorer = (type, id) => `https://stellar.expert/explorer/testnet/${type}/${id}`;

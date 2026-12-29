@@ -1,6 +1,7 @@
 import React from 'react';
 import { Card, ExplorerLink, Icon, Title } from './ui.jsx';
 import { kindName, outcome, reasonText } from '../lib/model.js';
+import { downloadReceipt } from '../lib/api.js';
 
 const TONE = { ok: ['text-ok', 'bg-ok/10', 'check'], blocked: ['text-no', 'bg-no/10', 'x'], error: ['text-warn', 'bg-warn/10', 'alert'] };
 
@@ -13,6 +14,7 @@ export default function Evidence({ t, log }) {
           <div className="min-w-0 flex-1"><div className="text-sm font-semibold">{kindName(t, x.kind)}</div>
             {!x.ok && <p className={`break-words text-xs ${fg}`}>{x.code ? `#${x.code} · ` : ''}{reasonText(t, x)}</p>}</div>
           {x.dataHash && <span className="chip hidden text-ok sm:inline-flex" title={`${t('dataOk')}: ${x.dataHash}`}><Icon name="check" className="h-3 w-3" />hash</span>}
+          {x.receipt && <button className="chip text-mute hover:text-ink" onClick={() => downloadReceipt(x.receipt)}>{t('rcDownload')}</button>}
           {x.ok && x.hash && <ExplorerLink type="tx" id={x.hash} />}
           {x.at && <time className="shrink-0 font-mono text-xs text-mute">{new Date(x.at).toLocaleTimeString()}</time>}
         </li>; })}</ul>}

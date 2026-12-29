@@ -40,3 +40,11 @@ A byte-exact encoding vector is in `contract/src/test.rs` (`javascript_encoding_
 
 ## What the account accepts
 Exactly one context: `token.transfer(account, pay_to, amount)`. The checks and their error numbers are listed in the README.
+
+## Receipt (version 1)
+```
+{ version: 1, network, method, path, body?, data, quote, sellerSig, txHash }
+```
+`data` is the response body as received, `quote` and `sellerSig` are as in the 402 answer. A verifier recomputes the request hash
+from `method`, `path` and `body`, checks `seller_sig` over `qh`, compares `sha256(data)` with `quote.response`, and compares `qh` with
+the quote inside the account signature of transaction `txHash`.

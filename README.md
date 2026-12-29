@@ -1,19 +1,47 @@
 # <img src="docs/logo.svg" width="36" alt=""> QuoteLock
 
-**A Soroban smart account that pays only what a registered seller signed, not only up to a spending cap.**
+**A spending limit caps how much an AI agent can lose. QuoteLock makes the account pay only what a registered seller signed.**
 
-## What it does
-QuoteLock protects AI agent payments on Stellar. An agent buys data over x402; the money sits in a smart account that
-releases it only when the token transfer matches a quote signed by a seller its owner registered. A prompt-injected or
-looping agent holds a valid key, and still cannot change the recipient or the amount of a signed quote.
+A Soroban smart account for agents that buy over x402. A prompt-injected or looping agent holds a valid key, and still
+cannot change the recipient or the amount of a signed quote, pay a seller its owner never registered, or pay the same
+request twice within about five minutes. Stellar testnet, unaudited.
 
-1. The agent calls `GET /api/data` and gets HTTP 402 with a quote (buyer, payTo, token, amount, request hash, response hash, expiry, id) signed by the seller.
-2. The agent signs the Soroban auth entry over the transfer and the quote.
-3. The x402 facilitator simulates the payment (which runs `__check_auth`), submits it and sponsors the fee.
+## Try it in two minutes
+Node 22.12+. On Windows, double-click `run.bat`. Anywhere else:
+
+```
+npm ci --omit=optional
+npm start          # opens the demo, which sets itself up on testnet
+```
+
+1. **Buy data.** The agent gets HTTP 402 with a signed quote, signs, and the contract checks it before money moves.
+2. **Overcharge.** The same ask goes to QuoteLock and to a cap + allowlist wallet. The cap wallet pays; QuoteLock refuses with rule #3.
+3. **Agent stuck in a loop.** One request, sent four times: the cap wallet pays four times, QuoteLock once.
+4. **Verify the receipt**, then alter one character of the data and verify again.
+
+While an action runs, the page lists the step it is waiting on. XLM and testnet USDC each have their own account.
+
+## How a purchase works
+```mermaid
+sequenceDiagram
+    participant A as Agent
+    participant S as Seller
+    participant F as x402 facilitator
+    participant Q as QuoteLock account
+    A->>S: request
+    S-->>A: 402 and a quote signed by the seller
+    A->>F: auth entry signed over transfer + quote (sent with the retried request)
+    F->>Q: simulate, which runs __check_auth
+    alt every rule passes
+        F->>Q: submit and sponsor the fee
+        S-->>A: the data, whose hash the quote promised
+    else any rule fails
+        Q-->>F: rule number
+        Note over F,Q: never submitted, no money moves
+    end
+```
 
 ## Why not only a spending cap
-**A cap limits how much you lose. QuoteLock refuses every ask no seller signed.**
-
 | Situation | Cap only | Allowlist only | Signed quote |
 |---|---|---|---|
 | Spending past the limit | stops | does not | stops (budgets) |
@@ -25,19 +53,29 @@ looping agent holds a valid key, and still cannot change the recipient or the am
 This compares each mechanism on its own; real products may combine them. A registered seller can still sign a bad
 price, up to its price cap.
 
-**Run it, do not take the table's word.** `npm run prove` also deploys [CapWallet](baseline/src/lib.rs), a minimal wallet
-with a recipient allowlist, a per-payment cap and a daily budget, and gives the same agent key the same asks against
-both contracts. `PROOF.md` records each result with its transaction. The same comparison runs offline on the Soroban
-test host (`a_cap_and_allowlist_wallet_pays_what_quotelock_refuses`).
+**Run it, do not take the table's word.** `npm run prove` also deploys [CapWallet](baseline/src/lib.rs), a minimal control
+written for this comparison (recipient allowlist, per-payment cap, daily budget), and gives the same agent key the same
+asks against both contracts. `PROOF.md` records each result with its transaction.
 
-## How to run
-Node 22.12+. On Windows, double-click `run.bat` (demo) or `prove.bat` (testnet proof).
+## Related work
+- x402 has a [signed offers and receipts extension](https://docs.x402.org/extensions/offer-receipt): portable evidence of
+  what a server offered and delivered. Its documentation describes no on-chain enforcement. In QuoteLock the account itself
+  refuses a transfer that does not match the signed offer. QuoteLock's quote and receipt are its own format, not that extension.
+- [Signed but Unbound](https://arxiv.org/pdf/2611.25821) studies the gap between what an agent is authorised to do and what a
+  wallet signature enforces, on Base, and binds order terms into the signed nonce. QuoteLock addresses a related gap on Stellar
+  with a different mechanism: a seller signature checked in `__check_auth`.
+
+## Receipts anyone can check
+Every purchase yields a receipt: the signed quote, the seller signature, the data and the transaction.
 
 ```
-npm ci --omit=optional
-npm start          # demo UI, then press "Set up on testnet"
-npm run prove      # run every rule on testnet, write PROOF.md
+node verify-receipt.mjs receipt.json <seller key>
 ```
+
+It checks three things: the seller signed that quote for that request, the data hashes to what was promised, and the
+transaction carried that very quote. RPC keeps transactions only for a few days; after that the third check reports
+"not checked". The chain check is meaningful when the buyer is a QuoteLock account, which the receipt alone does not prove.
+A receipt shows what was promised and received, not that the data is any good.
 
 ## Verified on testnet
 <!-- proof:start -->
@@ -102,12 +140,15 @@ The daily budgets follow the ledger's consensus timestamp (UTC days), not any lo
 
 ## Limitations
 - Testnet prototype, unaudited, not yet validated with real users. Keys live in `.state.json`.
+- **A seller has to sign QuoteLock quotes.** An ordinary x402 seller cannot be paid from this account until it adds the middleware.
+- The injected instruction in the demo is scripted. The refusal is the contract's own.
 - Seller, facilitator, agent and owner run in one process in the demo.
 - It cannot judge whether the data is good.
 - The "same request" rule covers method, path and body, not headers. A loop that changes them is bounded by the daily budgets.
 - The seller middleware accepts only QuoteLock payments, not ordinary x402 wallets. It produces the data before payment;
   its rate limit is per client address, in memory.
 - Refused payments fail at simulation, so they have no transaction hash.
+- One facilitator account submits every payment. Concurrent payments have not been tested and may collide on its sequence number.
 - "Spent today" in the UI is counted from the local log, not read from the contract.
 
 ## What else has been checked
@@ -117,9 +158,17 @@ The daily budgets follow the ledger's consensus timestamp (UTC days), not any lo
 | The contract agrees with a separately written model of the rules on about 5,000 random payments | `contract/src/test/fuzz.rs` |
 | The control wallet behaves as described | 2 Rust tests in `baseline/` |
 | Authorisations signed by the JavaScript client pass, or are refused with the right rule, on the shipped `quotelock.wasm` | `contract/src/test/wasm.rs`, on the Soroban test host with a stand-in token |
-| Seller middleware, client, facilitator wiring, MCP server | 19 JavaScript tests against an offline RPC stand-in, which does not run the contract |
+| Seller middleware, client, facilitator wiring, receipts, MCP server | 28 JavaScript tests against an offline RPC stand-in, which does not run the contract |
+| The demo's actions through its HTTP API, against both committed wasm files | 8 end-to-end tests, `npm run test:e2e`; token, RPC and friendbot are stand-ins |
 
-Not verified: a hosted facilitator and the live AI agent against the real model API.
+`npm run coverage` reports what the JavaScript tests reach in `src/`: about 95% of lines and 75% of branches.
+
+Not verified: a hosted facilitator, the live AI agent against the real model API, and concurrent payments. The page itself has
+no automated test in this repository. The testnet record above pays in XLM.
+
+## More on running it
+`npm run prove` (or `prove.bat`) runs every rule on testnet and writes `PROOF.md`. USDC setup buys test USDC on the testnet DEX,
+or asks you to use https://faucet.circle.com.
 
 ## Sell data with QuoteLock
 [`src/paywall.mjs`](src/paywall.mjs) puts a price on any GET or POST endpoint, bound to the exact body; [`examples/weather-api.mjs`](examples/weather-api.mjs)
@@ -151,15 +200,19 @@ put its testnet API key in `facilitator-key.txt` (git-ignored). **This path has 
 which may refuse smart-account payments or their fee.
 
 ## Build and test
-`npm test` · `npm run test:contract` · `npm run check-proof` (fails until `PROOF.md` matches the wasm)
-· (Rust 1.91.1, pinned in `contract/rust-toolchain.toml`).
+`npm test` · `npm run coverage` · `npm run test:contract` · `npm run check-proof` (fails until `PROOF.md` matches the wasm)
+· `npm run test:e2e` (needs Rust). Rust 1.91.1 is
+pinned in `contract/rust-toolchain.toml`.
+
+`test:e2e` runs the demo's actions through its HTTP API, with the committed `quotelock.wasm` and `capwallet.wasm` running on the Soroban
+host (`e2e/chain/`). It needs no network. The token, RPC and friendbot are stand-ins, so it does not replace the testnet proof.
 Rebuild the wasm: `cargo build --release --target wasm32v1-none` in `contract/`, then copy it to the repo root.
 The committed wasm was built from the same source with a distribution build of Rust 1.91.1, so a rebuild may not be byte-identical.
 `capwallet.wasm` (the control) was built from `baseline/` with a distribution build of Rust 1.97 and `-Z build-std`.
 
 ## Layout
 `contract/` Soroban account · `baseline/` control wallet for the comparison · `mcp.mjs` MCP server · `src/paywall.mjs` seller middleware · `src/signer.mjs` smart-account buyer · `src/facilitator.mjs` · `src/x402.mjs` demo wiring ·
-`src/chain.mjs` deploy · `prove.mjs` testnet proof · `server.mjs` demo HTTP routes · `ui/` React + Tailwind
+`src/chain.mjs` deploy · `src/receipt.mjs` receipts · `e2e/` local-chain tests · `prove.mjs` testnet proof · `server.mjs` demo HTTP routes · `ui/` React + Tailwind
 (`cd ui && npm ci && npm run build`; the built page is committed).
 
 ## Optional: live AI agent

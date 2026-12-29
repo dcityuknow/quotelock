@@ -3,7 +3,7 @@ import { Card, Icon } from './ui.jsx';
 import { isPayment, outcome } from '../lib/model.js';
 
 const NODES = [['user', 'flow1'], ['spark', 'flow2'], ['lock', 'flow3'], ['check', 'flow4']];
-const BUSY_KINDS = ['pay', 'tamper', 'fake', 'retry', 'ai'];
+const BUSY_KINDS = ['pay', 'overpay', 'tamper', 'fake', 'retry', 'invent', 'loop', 'ai'];
 
 /** The payment path, lit by what just happened: travelling, delivered, or stopped at the smart account. */
 export default function Flow({ t, busy, last }) {

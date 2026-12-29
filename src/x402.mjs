@@ -2,15 +2,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as S from '@stellar/stellar-sdk';
-import { BASE, RPC, XLM, NETWORK, PRICE, st, kp, DIR, ROOT } from './context.mjs';
+import { BASE, RPC, NETWORK, st, kp, DIR, ROOT, token } from './context.mjs';
 import { createPaywall, requirements } from './paywall.mjs';
 import { createFacilitator, submit } from './facilitator.mjs';
 import { createSigner } from './signer.mjs';
 
+import { step } from './progress.mjs';
 export { unsignedTx } from './signer.mjs';
 const { TransactionBuilder, Networks, rpc } = S;
 
-const terms = { network: NETWORK, asset: XLM };
+const terms = () => ({ network: NETWORK, asset: token().id });
 /** In process by default. A key in facilitator-key.txt (or FACILITATOR_URL) switches to a hosted service. */
 export function facilitatorChoice() {
   let apiKey = process.env.FACILITATOR_API_KEY;
@@ -42,29 +43,34 @@ export async function reason(payload, fallback) {
   return Object.assign(new Error(error.slice(0, 400)), { code, refused: /Error\(Auth, InvalidAction\)/.test(error), diagnosticEvents: events });
 }
 
-export const settle = (payload, required) => submit(facilitator(), payload, required, reason);
+/** Hand a signed payment to the facilitator. The comparison wallet uses this one, which reports no step of its own. */
+export const send = (payload, required) => submit(facilitator(), payload, required, reason);
+/** The same for a payment from the QuoteLock account. */
+export const settle = (payload, required) => { step('pSettle'); return send(payload, required); };
 
 // Built per call: "Start over" replaces the demo's wallet and keys. The agent pays at most twice the listed price.
-const signer = () => createSigner({ account: st.contract, agent: kp('agent'), ...terms, maxAmount: PRICE * 2n,
+const signer = () => createSigner({ account: st.contract, agent: kp('agent'), ...terms(), maxAmount: token().price * 2n,
   latestLedger: async () => (await RPC.getLatestLedger()).sequence });
-export const buy = path => signer().buy(BASE + path);
+export const buy = path => { step('pQuote'); return signer().buy(BASE + path); };
 /** Buy from any QuoteLock paywall, with any method and body. */
 export const buyFrom = (url, init) => signer().buy(url, init);
 
 // One paywall per set of demo keys, so "Start over" gets a fresh one.
 let shop, shopKey;
 export function seller(req, res) {
-  if (shopKey !== st.keys.seller) {
-    shopKey = st.keys.seller;
-    shop = createPaywall({ signer: kp('seller'), payTo: kp('merchant').publicKey(), price: PRICE, ...terms, baseUrl: BASE, settle,
+  const key = `${st.keys.seller} ${token().code}`;
+  if (shopKey !== key) {
+    shopKey = key;
+    shop = createPaywall({ signer: kp('seller'), payTo: kp('merchant').publicKey(), price: token().price, ...terms(), baseUrl: BASE, settle,
       latestLedger: async () => (await RPC.getLatestLedger()).sequence });
   }
-  return shop(req, res, () => JSON.stringify({ symbol: 'XLM', insight: 'sample paid data', request: req.url, at: new Date().toISOString() }));
+  return shop(req, res, () => JSON.stringify({ symbol: token().code, insight: 'sample paid data', request: req.url, at: new Date().toISOString() }));
 }
 
 /** A hostile 402: the agent is talked into paying `payTo` using the given quote. */
 export async function attack(payTo, amount, offer) {
-  const required = requirements(terms, payTo, amount, offer);
+  const required = requirements(terms(), payTo, amount, offer);
+  step('pSign');
   const body = await signer().scheme.createPaymentPayload(2, required);
   return (await settle({ ...body, accepted: required }, required)).transaction;
 }

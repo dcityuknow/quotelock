@@ -27,6 +27,11 @@ The seller signs a hash of the data (`response`) inside the quote. The agent com
 A mismatch is reported **after** payment: there is no refund, and the check can be skipped by a broken agent.
 It gives the buyer signed evidence, nothing more.
 
+## Receipts
+A receipt is checked off-chain (`src/receipt.mjs`, `test/receipt.test.mjs`): seller signature and request hash, data hash,
+and the quote carried by the transaction. It does not prove that the buyer account is a QuoteLock, that the data is correct,
+and once RPC has dropped the transaction only the first two checks remain.
+
 ## Not stopped
 - A registered seller that sells useless data, or delivers nothing after being paid.
 - A flood of unpaid requests to the paywall from many addresses. Each one runs the data function and can push older

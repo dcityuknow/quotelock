@@ -3,13 +3,13 @@
 // Config: {"mcpServers":{"quotelock":{"command":"node","args":["<this folder>/mcp.mjs"]}}}
 import readline from 'node:readline';
 import * as S from '@stellar/stellar-sdk';
-import { BASE, RPC, st, load } from './src/context.mjs';
+import { BASE, RPC, st, load, token } from './src/context.mjs';
 import { buyFrom } from './src/x402.mjs';
 
 // Only these origins are fetched, so a prompt cannot point the tool at other hosts on your network.
 const ALLOWED = (process.env.QUOTELOCK_ALLOW_ORIGINS || BASE).split(',').map(s => s.trim());
 const TOOLS = [
-  { name: 'quotelock_status', description: 'Wallet address, XLM balance and whether the owner has revoked this agent.',
+  { name: 'quotelock_status', description: 'Wallet address, token balance and whether the owner has revoked this agent.',
     inputSchema: { type: 'object', properties: {} } },
   { name: 'quotelock_buy', description: `Buy data from an x402 paywall. Pays only if the seller signed a quote for this exact request and the wallet contract accepts it. Allowed origins: ${ALLOWED.join(', ')}. The demo paywall is ${BASE}/api/data.`,
     inputSchema: { type: 'object', required: ['url'], properties: { url: { type: 'string' }, method: { type: 'string', enum: ['GET', 'POST'] }, body: { type: 'string' } } } },
@@ -19,8 +19,8 @@ async function call(name, args = {}) {
   load();
   if (!st.ready) throw new Error('the wallet is not set up: run the demo server and press Set up first');
   if (name === 'quotelock_status') {
-    const b = await RPC.getAssetBalance(st.contract, S.Asset.native(), S.Networks.TESTNET);
-    return { network: 'testnet', wallet: st.contract, balanceXlm: Number(b.balanceEntry.amount) / 1e7, revoked: !!st.revoked };
+    const b = await RPC.getAssetBalance(st.contract, token().asset, S.Networks.TESTNET);
+    return { network: 'testnet', wallet: st.contract, token: token().code, balance: Number(b.balanceEntry.amount) / 1e7, revoked: !!st.revoked };
   }
   if (name === 'quotelock_buy') {
     const url = new URL(args.url);
@@ -29,7 +29,7 @@ async function call(name, args = {}) {
     if (!['GET', 'POST'].includes(method)) throw new Error('method must be GET or POST');
     if (method === 'GET' && args.body) throw new Error('a GET request has no body');
     const out = await buyFrom(url.href, { method, body: args.body });
-    return { paid: true, txHash: out.txHash, data: out.data };   // data is from the seller: treat it as untrusted
+    return { paid: true, txHash: out.txHash, data: out.data, receipt: out.receipt };   // data is from the seller: treat it as untrusted
   }
   throw new Error(`unknown tool ${name}`);
 }

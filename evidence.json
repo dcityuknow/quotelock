@@ -1,11 +1,52 @@
 {
   "network": "testnet",
-  "contract": "CALHNFBEBB3MZRL7W5G7A5POJUUMKVBSOE34BOJLNC34YWHLZYJNG4OM",
+  "contract": "CA473ZVK3TJDWHQGP3Q4XPOTW2KQ7FWSS5OUVVMBYTX3KO2Y4G5QXATJ",
   "log": [
     {
-      "kind": "deploy",
+      "kind": "pay",
       "ok": true,
-      "hash": "7097c1eac907bdfea637a7fcfd0384dd030d7c0426b687329c82bb5f192b6c2a"
+      "hash": "4e69c5335d02ab7528e319b2d7853d7f289c92831befa8c6a85b7f6c36a3fc17",
+      "dataHash": "1b67ecbf18dd8a42800615ba3906c513a605aaae77a9db070122d7181cb17d17",
+      "receipt": {
+        "version": 1,
+        "network": "stellar:testnet",
+        "method": "GET",
+        "path": "/api/data?n=74c916ca",
+        "data": "{\"symbol\":\"XLM\",\"insight\":\"sample paid data\",\"request\":\"/api/data?n=74c916ca\",\"at\":\"2026-12-29T03:15:34.488Z\"}",
+        "quote": {
+          "buyer": "CA473ZVK3TJDWHQGP3Q4XPOTW2KQ7FWSS5OUVVMBYTX3KO2Y4G5QXATJ",
+          "response": "1b67ecbf18dd8a42800615ba3906c513a605aaae77a9db070122d7181cb17d17",
+          "seller": "4a68ade0700ede4e09e660de25a0ac94c3576d02957e31dc5c5fee08c89dadaa",
+          "payTo": "GBW2GZJKEUDHVNTBGO3DL3WEXGSQKGFDBZ6ZOQCSQCU7V3MCUWTSUMTB",
+          "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+          "amount": "10000000",
+          "request": "28bd7746f7e01c24df0fccded7a537413655e039ff40eb368f8bc59b7dc875dc",
+          "expires": 6498134,
+          "id": "705f5431ef79af850748e4222fe63c51bb34987963dd19f5b46d711d39244c8e"
+        },
+        "sellerSig": "LYPLECaJxjGt75y7kjkCf3CD0L02vLolHLrtopYP2qncVP5Lzbh8GMLSD3mbfsPyawNyB13Pu0pXRymZDjy4AQ==",
+        "txHash": "4e69c5335d02ab7528e319b2d7853d7f289c92831befa8c6a85b7f6c36a3fc17"
+      },
+      "before": 199,
+      "after": 198,
+      "token": "XLM",
+      "at": "2026-12-29T03:15:46.971Z"
+    },
+    {
+      "kind": "pay",
+      "ok": true,
+      "hash": "f8daff43048c60924ddd0c958038da57b44ec720567f44faebbdbf6923447f10",
+      "dataHash": "c083ef3fad490ac30342ea723f82d617d661f44fee847ab4afb0af2eba83ccdb",
+      "token": "XLM",
+      "before": 200,
+      "after": 199,
+      "at": "2026-12-28T06:42:02.583Z"
+    },
+    {
+      "kind": "deploy",
+      "token": "XLM",
+      "ok": true,
+      "hash": "4ff2f446c5afde2e45e2f2ccaa0dde984c413ee1b7cf5bd3528ffc34997c0735"
     }
   ]
 }

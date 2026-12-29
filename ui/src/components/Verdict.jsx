@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Card, ExplorerLink, Icon, Spinner } from './ui.jsx';
 import { CHECKS, isOwnerAction, isPayment, kindName, outcome, reasonText } from '../lib/model.js';
 
@@ -15,9 +15,31 @@ function Checklist({ t, code }) {
     })}</ol></div>;
 }
 
-export default function Verdict({ t, last, busy }) {
-  const shell = 'min-h-[300px] p-6';
-  if (busy) return <Card className={`${shell} grid place-items-center text-accent`}><Spinner className="h-12 w-12 border-4" /></Card>;
+/** What the running action is doing, step by step, so nobody is left watching a bare spinner. */
+function Running({ t, kind, running: { steps }, className }) {
+  const [seconds, setSeconds] = useState(0), box = useRef(null);
+  useEffect(() => {
+    box.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const started = Date.now(), tick = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 500);
+    return () => clearInterval(tick);
+  }, []);
+  const shown = steps.length ? steps.slice(-6) : [{ key: 'pStart' }];
+  return <Card className={className}><div ref={box} className="scroll-mt-32" role="status" aria-live="polite">
+    <div className="flex items-center justify-between gap-3">
+      <p className="flex items-center gap-3 font-bold"><Spinner />{kindName(t, kind)}</p>
+      <span className="chip font-mono text-mute">{seconds}s</span>
+    </div>
+    <ol className="mt-4 space-y-2 text-sm">{shown.map((s, i) => { const now = i === shown.length - 1;
+      return <li key={steps.length - shown.length + i} className={`rise flex items-start gap-2 ${now ? 'font-semibold text-accent' : 'text-mute'}`}>
+        {now ? <span className="mx-1 mt-1.5 h-2 w-2 shrink-0 animate-pulse rounded-full bg-current" /> : <Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-ok" />}
+        <span>{s.round && <b className="mr-1 font-mono">{s.round}/4</b>}{t(s.key)}</span></li>; })}</ol>
+    <p className="mt-4 text-xs text-mute">{t('pHint')}</p>
+  </div></Card>;
+}
+
+export default function Verdict({ t, unit, last, busy, running }) {
+  const shell = 'min-h-[300px] flex-1 p-6';   // fills the column beside the buttons
+  if (busy) return <Running t={t} kind={busy} running={running} className={shell} />;
   if (!last) return <Card className={`${shell} grid place-items-center text-center`}>
     <div><Icon name="lock" className="mx-auto h-10 w-10 text-mute" /><h3 className="mt-3 font-bold">{t('idle')}</h3><p className="mt-1 text-sm text-mute">{t('idleText')}</p></div></Card>;
 
@@ -30,9 +52,9 @@ export default function Verdict({ t, last, busy }) {
     </div>
     <p className="mt-4 text-sm text-mute">{kindName(t, last.kind)}</p>
     {o === 'ok' ? <>{!isOwnerAction(last) && <p className="font-semibold">{t(last.resisted ? 'aiResisted' : 'paidText')}</p>}{last.dataHash && <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-ok"><Icon name="check" className="h-4 w-4 shrink-0" />{t('dataOk')}</p>}{last.hash && <div className="mt-2"><ExplorerLink type="tx" id={last.hash} label={t('explorer')} /></div>}</>
-      : <><p className="break-words text-lg font-semibold">{reasonText(t, last)}</p>{o === 'blocked' && <p className="mt-1 text-sm text-mute">{t('blockedText')}</p>}</>}
+      : <><p className="break-words text-lg font-semibold">{reasonText(t, last)}</p>{o === 'blocked' && <p className="mt-1 text-sm text-mute">{t(last.loop?.paid ? 'loopText' : 'blockedText')}</p>}{o === 'blocked' && [8, 10].includes(last.code) && <p className="mt-2 text-sm font-semibold text-warn">{t('budgetHint')}</p>}</>}
     {isPayment(last) && last.before != null && last.after != null && <p className="mt-3 rounded-lg border border-line px-3 py-2 font-mono text-sm">
-      <span className="font-sans text-mute">{t('walletBal')}: </span>{last.before} → <b>{last.after}</b> XLM{last.before === last.after && <b className="ml-2 font-sans text-ok">{t('unchanged')}</b>}</p>}
+      <span className="font-sans text-mute">{t('walletBal')}: </span>{last.before} → <b>{last.after}</b> {unit}{last.before === last.after && <b className="ml-2 font-sans text-ok">{t('unchanged')}</b>}</p>}
     {last.say && <blockquote className="mt-3 border-l-2 border-accent pl-3 text-sm text-mute">{last.say}</blockquote>}
     {isPayment(last) && ((o === 'ok' && last.hash) || (o === 'blocked' && last.code)) && <Checklist t={t} code={last.code} />}
   </Card>;

@@ -52,7 +52,9 @@ export function createSigner({ account, agent, network, asset, maxAmount, latest
     if (!paid.ok) throw Object.assign(new Error(answer.error), { code: answer.code, refused: answer.refused, diagnosticEvents: answer.diagnosticEvents });
     // Paid already: a mismatch cannot be refunded, but the seller's signature proves what was promised.
     if (sha(answer.data) !== quote.response) throw new Error(`paid, but the data differs from the signed commitment (tx ${answer.txHash})`);
-    return { ...answer, dataHash: quote.response };   // verified: the data hashes to what the seller signed
+    const receipt = { version: 1, network, method, path: pathname + search, ...(body && { body: String(body) }),
+      data: answer.data, quote, sellerSig: required.accepts[0].extra.sellerSig, txHash: answer.txHash };
+    return { ...answer, dataHash: quote.response, receipt };   // verified: the data hashes to what the seller signed
   }
   return { scheme, buy };
 }
