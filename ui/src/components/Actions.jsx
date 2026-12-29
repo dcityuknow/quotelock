@@ -1,4 +1,5 @@
 import React from 'react';
+import AgentKit from './AgentKit.jsx';
 import { Card, Icon, Spinner, Title } from './ui.jsx';
 
 const ATTACKS = [['overpay', 'overpayRule', 'bolt', 3], ['tamper', 'tamperRule', 'bolt', 3], ['fake', 'fakeRule', 'user', 2], ['retry', 'retryRule', 'redo', 6], ['invent', 'inventRule', 'alert', 2], ['loop', 'loopRule', 'redo', 6]];
@@ -6,7 +7,10 @@ const ATTACKS = [['overpay', 'overpayRule', 'bolt', 3], ['tamper', 'tamperRule',
 export function BuyCard({ t, off, busy, ready, run }) {
   return <Card id="s2" className="p-4">
     <Title>{t('buyTitle')}</Title><p className="mt-1 text-sm text-mute">{t('buyText')}</p>
-    <button className="btn primary shimmer mt-3 w-full py-3 text-base" disabled={off} onClick={() => run('pay')}>{busy === 'pay' ? <Spinner /> : <Icon name="lock" />}{t('pay')}</button>
+    <div className="mt-3 flex flex-wrap gap-2">
+      <button className="btn primary shimmer flex-1 basis-60 py-3 text-base" disabled={off} onClick={() => run('pay')}>{busy === 'pay' ? <Spinner /> : <Icon name="lock" />}{t('pay')}</button>
+      <AgentKit t={t} />
+    </div>
     {!ready && <p className="mt-2 text-center text-xs text-mute">{t('locked')}</p>}
   </Card>;
 }

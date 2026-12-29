@@ -1,5 +1,6 @@
 import { KEYS3, V3 } from './i18n-v3.js';
 import { KEYS4, V4 } from './i18n-v4.js';
+import { KEYS5, V5 } from './i18n-v5.js';
 import { KEYS, V2 } from './i18n-v2.js';
 const K = 'guide theme headline sub contract balance agent active revoked offline revoke restore setupTitle setupText setup ready reset wait buyTitle buyText pay flow1 flow2 flow3 flow4 attackTitle attackText tamper tamperRule fake fakeRule retry retryRule attack needPay locked revokedNote verdict idle idleText paid paidText blocked blockedText failed okText log empty copy copied next skip done g1 g2 g3 g4 r1 r2 r3 r4 r5 r6 r7 r8 r9 payFirst network ai aiText aiNoKey aiResisted noRule'.split(' ');
 const L = {
@@ -15,7 +16,8 @@ export const langs = Object.entries(L).map(([k, v]) => [k, v[0]]);
 /** The strings were written for 1 XLM a call. Show the token and price actually in use. */
 const inToken = (text, token) => token !== 'USDC' || !text ? text
   : text.replace(/1[.,]5(\s*)XLM/g, '0.15$1USDC').replace(/50(\s*)XLM/g, '5$1USDC').replace(/\b1(\s*)XLM/g, '0.1$1USDC').replaceAll('XLM', 'USDC');
-export const translator = (lang, token = 'XLM') => k => inToken(KEYS4.includes(k) ? V4[lang][KEYS4.indexOf(k)]
+export const translator = (lang, token = 'XLM') => k => inToken(KEYS5.includes(k) ? V5[lang][KEYS5.indexOf(k)]
+  : KEYS4.includes(k) ? V4[lang][KEYS4.indexOf(k)]
   : KEYS3.includes(k) ? V3[lang][KEYS3.indexOf(k)]
   : KEYS.includes(k) ? V2[lang][KEYS.indexOf(k)] : L[lang][K.indexOf(k) + 1], token);
-export const complete = Object.entries(L).every(([lang, v]) => v.length === K.length + 1 && V2[lang]?.length === KEYS.length && V3[lang]?.length === KEYS3.length && V4[lang]?.length === KEYS4.length);
+export const complete = Object.entries(L).every(([lang, v]) => v.length === K.length + 1 && V2[lang]?.length === KEYS.length && V3[lang]?.length === KEYS3.length && V4[lang]?.length === KEYS4.length && V5[lang]?.length === KEYS5.length);

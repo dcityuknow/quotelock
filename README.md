@@ -111,14 +111,14 @@ Tested on the committed wasm in `e2e/plain-seller.test.mjs`, and paid on testnet
 
 ## Verified on testnet
 <!-- proof:start -->
-Run at 2026-12-28T02:20:38.457Z. Contract [CD6ZES5AVOWZOSQF7KBCFUIANDJLPNDFIZYFSGQOBSFKYQLBZN36RTEA](https://stellar.expert/explorer/testnet/contract/CD6ZES5AVOWZOSQF7KBCFUIANDJLPNDFIZYFSGQOBSFKYQLBZN36RTEA). **Every step behaved as expected**.
+Run at 2026-12-29T10:31:01.933Z. Contract [CBYIHXA6QVKA5AH6YOML4ELJTH64SWEIZDCVA2JU6YMRNKOWGW42LODP](https://stellar.expert/explorer/testnet/contract/CBYIHXA6QVKA5AH6YOML4ELJTH64SWEIZDCVA2JU6YMRNKOWGW42LODP). **Every step behaved as expected**.
 Refused payments stop at simulation, so they have no transaction. Full record: [PROOF.md](PROOF.md).
 
 | Step | Expected | Got | Transaction |
 |---|---|---|---|
-| Owner: Deploy the account (agent key, XLM, 20 XLM daily budget) |  | done | [b160737c…](https://stellar.expert/explorer/testnet/tx/b160737c3fbc08e20e5c8e84ba02651845167d60d0655df8895881f20e1fe81b) |
-| Owner: Register the seller (price cap 2 XLM, 10 XLM a day) |  | done | [e06b9ebf…](https://stellar.expert/explorer/testnet/tx/e06b9ebf0b9ccf935ea6c07677f5ffed642c6e46225eed5254003c519bcd4b27) |
-| Pay the quoted price | paid | paid | [378f5397…](https://stellar.expert/explorer/testnet/tx/378f5397e5eed0cf997ebd920f7f7db5a12ac0eb7bd8db478199b551eae6097d) |
+| Owner: Deploy the account (agent key, XLM, 20 XLM daily budget) |  | done | [c3c30a1b…](https://stellar.expert/explorer/testnet/tx/c3c30a1bb4519c22d2d9222a84d753795c13035a7444ea314e93ad1f5201af0b) |
+| Owner: Register the seller (price cap 2 XLM, 10 XLM a day) |  | done | [b9967ee2…](https://stellar.expert/explorer/testnet/tx/b9967ee29032830b61c7d7c0dab2e4e86397f1b35c5c99aa59220bfd113e891b) |
+| Pay the quoted price | paid | paid | [5688b934…](https://stellar.expert/explorer/testnet/tx/5688b934c7ea582d698d0ee1ad8e6bb6b6086cfd5014003fb777b3fd6277046b) |
 | Replay the same quote | #5 | #5 | none |
 | Pay the same request again with a new quote | #6 | #6 | none |
 | Send 50 XLM to an attacker | #3 | #3 | none |
@@ -126,19 +126,23 @@ Refused payments stop at simulation, so they have no transaction. Full record: [
 | Expired quote | #4 | #4 | none |
 | Quote above the seller price cap | #7 | #7 | none |
 | Allow the attacker to spend (approve) | #9 | #9 | none |
-| Owner: Register a seller with a 1 XLM daily budget |  | done | [f8ddeb43…](https://stellar.expert/explorer/testnet/tx/f8ddeb43ae6073328c41e54662c333b41ba9ab5ba6fc8eb4ecbfbc26f1965a68) |
-| First payment to that seller | paid | paid | [08358a62…](https://stellar.expert/explorer/testnet/tx/08358a624de300eaad1dc7ff2982de88db28febe33ecf3b250996c7bdb6420b6) |
+| Owner: Register a seller with a 1 XLM daily budget |  | done | [39c03db4…](https://stellar.expert/explorer/testnet/tx/39c03db4bad0dd757962db77f4f586eaf17c634138b925cb6d577b2ea6c8a766) |
+| First payment to that seller | paid | paid | [f99bb8f7…](https://stellar.expert/explorer/testnet/tx/f99bb8f7435a90b74ab785ebd05163a01fde2624d11ad698d976388c2f51d900) |
 | Second payment to that seller | #10 | #10 | none |
-| Owner: Lower the total daily budget to 2 XLM |  | done | [aca20a40…](https://stellar.expert/explorer/testnet/tx/aca20a40622aa248a31b1b828cb39a9b32c271ec7937d3a9f0231cc5740f2427) |
+| Owner: Lower the total daily budget to 2 XLM |  | done | [0ec27ed6…](https://stellar.expert/explorer/testnet/tx/0ec27ed6ae5b48b9845c291cb0412eb8763fa16637178f864caf5cbce4544b84) |
 | Payment over the total daily budget | #8 | #8 | none |
-| Owner: Restore the total daily budget |  | done | [0002de95…](https://stellar.expert/explorer/testnet/tx/0002de952cefef5facbe373c7fe82d55f8ec434961ce273fb54a0cda9fa14045) |
-| Owner: Remove the second seller |  | done | [f4e6a01b…](https://stellar.expert/explorer/testnet/tx/f4e6a01b2972ab6d99cc2a7a23eb8464d0fa28b05a5afa572163d613b8391768) |
+| Owner: Restore the total daily budget |  | done | [34514369…](https://stellar.expert/explorer/testnet/tx/345143696e1b13510a4f435394ed80d04f9c38d97889ad9649567f021cb28468) |
+| Owner: Remove the second seller |  | done | [2bdb4fbc…](https://stellar.expert/explorer/testnet/tx/2bdb4fbc09620ce4f989f66a647e2bcaee53fb09a01654560dfcb2f7d353623e) |
 | Pay a removed seller | #2 | #2 | none |
-| Owner: Revoke the agent |  | done | [4ad1cc25…](https://stellar.expert/explorer/testnet/tx/4ad1cc258fe1ab6d9b828cd5be970678bb14707b45d46274cea9ae398d075259) |
+| Owner: Revoke the agent |  | done | [bbc7db11…](https://stellar.expert/explorer/testnet/tx/bbc7db11eb9b8a7884a1e1b8826d2e3fbbc0dba43c074dc285ce2f96c7f9224f) |
 | Pay while revoked | #1 | #1 | none |
-| Owner: Restore the agent |  | done | [8009afae…](https://stellar.expert/explorer/testnet/tx/8009afae598ca038f24ac286225eee90c9d270421ab310b123e38894b1b858b4) |
-| Pay after the agent is restored | paid | paid | [cd20094d…](https://stellar.expert/explorer/testnet/tx/cd20094d2cc54aec23f79d39259870d54b9a9c7cd497c538a8167f41f8a70fc4) |
-| Buy data over HTTP (402, sign, settle); data matches the signed response hash | paid | paid | [1c5968d7…](https://stellar.expert/explorer/testnet/tx/1c5968d7a342678b04831ecd27ba395d3a3f9d33cb8ea2709515be477545fa90) |
+| Owner: Restore the agent |  | done | [d0bf4ebe…](https://stellar.expert/explorer/testnet/tx/d0bf4ebe010c747d61ee2c05f9ddb8a4a04dc87b26f452399255ba0efdb5db00) |
+| Pay after the agent is restored | paid | paid | [47c089f7…](https://stellar.expert/explorer/testnet/tx/47c089f75305fc3e76d621e46f26be3da270936b0804e3353370082d361b59bd) |
+| Owner: Require approval above 1 XLM |  | done | [179e33c6…](https://stellar.expert/explorer/testnet/tx/179e33c6655003a3a820aa9929a8c81c1633e51d89e8213354bd100cf34a29d9) |
+| Large payment without approval | #11 | #11 | none |
+| Owner: Approve that one payment |  | done | [10507abe…](https://stellar.expert/explorer/testnet/tx/10507abefecb1b5373f21dfa172bd0959592d5f9ce564d4c3eeb3e7302931fa1) |
+| The same payment after approval | paid | paid | [c3fc08e5…](https://stellar.expert/explorer/testnet/tx/c3fc08e5edfe19ced55e5b9f8e7de9050492eb1a91a7532ec010cbd51d104284) |
+| Buy data over HTTP (402, sign, settle); data matches the signed response hash | paid | paid | [52c4e805…](https://stellar.expert/explorer/testnet/tx/52c4e8050934f9d19fbe7190d43c30d9107239e0ed8d7988f020d6fb0368b374) |
 <!-- proof:end -->
 
 ## Rules enforced
@@ -156,10 +160,15 @@ All in [`contract/src/lib.rs`](contract/src/lib.rs), listed in the order they ar
 | 6 DuplicateRequest | the same request to the same seller was paid within 60 ledgers (about 5 minutes) | `rejects_replay_and_retry`, `retry_window_edges` |
 | 10 SellerBudget | it is above this seller's daily budget | `seller_budget_is_separate_from_the_total` |
 | 8 OverDaily | it is above the total daily budget | `enforces_daily_budget`, `daily_budget_resets_next_utc_day` |
+| 11 NeedsApproval | it is above the owner's review limit and the owner has not approved that request and amount | `large_payment_needs_the_owner`, `approval_is_used_once`, `approval_expires` |
+
+**Owner approval for large payments.** Off by default. `node approve.mjs limit 1` turns it on; `node approve.mjs pay <path> <amount>`
+approves one payment to the demo seller (pass a seller key for another one). An approval is for one seller, request and exact amount,
+is used once, lasts about an hour, and does not bypass any other rule. The web demo does not turn it on.
 
 The seller signs `sha256("QuoteLock/quote/v2" ‖ XDR(quote))`, so a quote signature cannot be confused with another signed hash
 (`rejects_quote_signed_without_the_domain_prefix`, `rejects_wrong_signatures`).
-Owner calls: `set_seller`, `remove_seller`, `set_daily`, `set_agent`, `revoke`, `withdraw`.
+Owner calls: `set_seller`, `remove_seller`, `set_daily`, `set_agent`, `revoke`, `withdraw`, `set_review`, `approve_payment`.
 
 Events: `SellerUpdated` and `AgentRevoked`. Payments emit no contract event on purpose: the x402 facilitator accepts
 only the token transfer event, and a refused call keeps no events. Refusals are reported off-chain, with the rule
@@ -188,7 +197,7 @@ The daily budgets follow the ledger's consensus timestamp (UTC days), not any lo
 ## What else has been checked
 | Claim | How |
 |---|---|
-| The rules | 29 Rust tests |
+| The rules | 34 Rust tests |
 | The contract agrees with a separately written model of the rules on about 5,000 random payments | `contract/src/test/fuzz.rs` |
 | The control wallet behaves as described | 2 Rust tests in `baseline/` |
 | Authorisations signed by the JavaScript client pass, or are refused with the right rule, on the shipped `quotelock.wasm` | `contract/src/test/wasm.rs`, on the Soroban test host with a stand-in token |
@@ -257,7 +266,7 @@ put its testnet API key in `facilitator-key.txt` (git-ignored). **This path has 
 which may refuse smart-account payments or their fee.
 
 ## Build and test
-`npm test` · `npm run coverage` · `npm run test:contract` · `npm run check-proof` (fails until `PROOF.md` matches the wasm)
+`npm test` · `npm run coverage` · `npm run test:contract` · `npm run verify` (looks up every transaction cited here and in PROOF.md on testnet) · `npm run check-proof` (fails until `PROOF.md` matches the wasm)
 · `npm run test:e2e` (needs Rust). Rust 1.91.1 is
 pinned in `contract/rust-toolchain.toml`.
 

@@ -1,11 +1,12 @@
 {
   "network": "testnet",
-  "contract": "CD6ZES5AVOWZOSQF7KBCFUIANDJLPNDFIZYFSGQOBSFKYQLBZN36RTEA",
+  "contract": "CBYIHXA6QVKA5AH6YOML4ELJTH64SWEIZDCVA2JU6YMRNKOWGW42LODP",
   "log": [
     {
       "kind": "deploy",
+      "token": "XLM",
       "ok": true,
-      "hash": "b160737c3fbc08e20e5c8e84ba02651845167d60d0655df8895881f20e1fe81b"
+      "hash": "c3c30a1bb4519c22d2d9222a84d753795c13035a7444ea314e93ad1f5201af0b"
     }
   ]
 }

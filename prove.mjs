@@ -94,6 +94,13 @@ await check(91, 'Pay while revoked', 1, async () => pay(merchant, PRICE, await m
 await owner('Restore the agent', 'set_agent', bytes(kp('agent').rawPublicKey()));
 await check(96, 'Pay after the agent is restored', 0, async () => pay(merchant, PRICE, await makeQuote('/proof/k')));
 
+say(97, 'Owner requires approval above the quoted price');
+await owner('Require approval above 1 XLM', 'set_review', i128(PRICE));
+const big = await makeQuote('/proof/large', undefined, undefined, PRICE * 2n);
+await check(97, 'Large payment without approval', 11, () => pay(merchant, PRICE * 2n, big));
+await owner('Approve that one payment', 'approve_payment', bytes(Buffer.from(big.quote.seller, 'hex')), bytes(Buffer.from(big.quote.request, 'hex')), i128(PRICE * 2n));
+await check(97, 'The same payment after approval', 0, () => pay(merchant, PRICE * 2n, big));
+
 say(98, 'Buy data through the paywall and check the signed response hash');
 const server = http.createServer(seller);
 await new Promise((ok, no) => server.once('error', no).listen(Number(process.env.PORT), '127.0.0.1', ok));

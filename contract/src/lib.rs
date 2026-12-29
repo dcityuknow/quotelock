@@ -7,6 +7,8 @@ use soroban_sdk::{auth::{Context, CustomAccountInterface}, contract, contracterr
 pub const RETRY_WINDOW: u32 = 60;
 /// Longest accepted quote lifetime, in ledgers.
 pub const MAX_QUOTE_LIFE: u32 = 100;
+/// Ledgers (~1 hour) an owner approval of a large payment stays usable.
+pub const APPROVAL_LIFE: u32 = 720;
 /// Prefix of every seller-signed quote, so the signature cannot be mistaken for any other signed hash.
 pub const DOMAIN: &[u8] = b"QuoteLock/quote/v2";
 
@@ -20,11 +22,11 @@ pub struct Sig { pub quote: Quote, pub agent_sig: BytesN<64>, pub seller_sig: By
 #[contracttype] #[derive(Clone)]
 pub struct Seller { pub pay_to: Address, pub max: i128, pub daily: i128 }
 #[contracttype]
-pub enum Key { Owner, Agent, Token, Daily, Seller(BytesN<32>), Used(BytesN<32>), Req(BytesN<32>, BytesN<32>), Day(u64), SellerDay(BytesN<32>, u64) }
+pub enum Key { Owner, Agent, Token, Daily, Seller(BytesN<32>), Used(BytesN<32>), Req(BytesN<32>, BytesN<32>), Day(u64), SellerDay(BytesN<32>, u64), Review, Approval(BytesN<32>, BytesN<32>) }
 
 #[contracterror] #[derive(Copy, Clone, Debug, PartialEq)] #[repr(u32)]
 pub enum Error { Revoked = 1, UnknownSeller = 2, Mismatch = 3, Expired = 4, QuoteUsed = 5,
-    DuplicateRequest = 6, OverPrice = 7, OverDaily = 8, BadContext = 9, SellerBudget = 10 }
+    DuplicateRequest = 6, OverPrice = 7, OverDaily = 8, BadContext = 9, SellerBudget = 10, NeedsApproval = 11 }
 
 // Events come from owner calls only. `__check_auth` must emit none: the x402 facilitator refuses a
 // payment with any event besides the token transfer, and a refused call keeps no events at all.
@@ -32,6 +34,11 @@ pub enum Error { Revoked = 1, UnknownSeller = 2, Mismatch = 3, Expired = 4, Quot
 pub struct AgentRevoked {}
 #[contractevent]
 pub struct SellerUpdated { #[topic] pub seller: BytesN<32>, pub active: bool }
+
+#[contractevent]
+pub struct ReviewChanged { pub above: i128 }
+#[contractevent]
+pub struct PaymentApproved { #[topic] pub seller: BytesN<32>, pub request: BytesN<32>, pub amount: i128 }
 
 #[contract]
 pub struct QuoteLock;
@@ -60,6 +67,21 @@ impl QuoteLock {
     pub fn set_daily(e: Env, daily: i128) {
         owner(&e).require_auth();
         e.storage().instance().set(&Key::Daily, &daily);
+    }
+    /// Payments above `above` need the owner's approval. Off until the owner sets it.
+    pub fn set_review(e: Env, above: i128) {
+        owner(&e).require_auth();
+        e.storage().instance().set(&Key::Review, &above);
+        ReviewChanged { above }.publish(&e);
+    }
+    /// Approve one payment: this seller, this request, exactly this amount. Used once.
+    pub fn approve_payment(e: Env, seller: BytesN<32>, request: BytesN<32>, amount: i128) {
+        owner(&e).require_auth();
+        let key = Key::Approval(seller.clone(), request.clone());
+        let until = e.ledger().sequence() + APPROVAL_LIFE;
+        e.storage().temporary().set(&key, &(amount, until));
+        e.storage().temporary().extend_ttl(&key, APPROVAL_LIFE, APPROVAL_LIFE);
+        PaymentApproved { seller, request, amount }.publish(&e);
     }
     pub fn set_agent(e: Env, agent: BytesN<32>) {
         owner(&e).require_auth();
@@ -115,7 +137,8 @@ impl CustomAccountInterface for QuoteLock {
         let used = Key::Used(q.id);
         if tmp.has(&used) { return Err(Error::QuoteUsed); }
         // Per seller: two sellers may both serve the same path.
-        let req = Key::Req(q.seller.clone(), q.request);
+        let req = Key::Req(q.seller.clone(), q.request.clone());
+        let approval = Key::Approval(q.seller.clone(), q.request);
         if tmp.get::<_, u32>(&req).is_some_and(|at| now < at + RETRY_WINDOW) {
             return Err(Error::DuplicateRequest);
         }
@@ -127,6 +150,13 @@ impl CustomAccountInterface for QuoteLock {
         let day = Key::Day(today);
         let spent = tmp.get::<_, i128>(&day).unwrap_or(0) + amount;
         if spent > st.get::<_, i128>(&Key::Daily).unwrap() { return Err(Error::OverDaily); }
+
+        // Checked last: the owner is only asked about a payment that passes every other rule.
+        if st.get::<_, i128>(&Key::Review).is_some_and(|above| amount > above) {
+            let ok = tmp.get::<_, (i128, u32)>(&approval).is_some_and(|(a, until)| a == amount && now <= until);
+            if !ok { return Err(Error::NeedsApproval); }
+            tmp.remove(&approval);
+        }
 
         tmp.set(&used, &true); tmp.extend_ttl(&used, MAX_QUOTE_LIFE, MAX_QUOTE_LIFE);
         tmp.set(&req, &now); tmp.extend_ttl(&req, RETRY_WINDOW, RETRY_WINDOW);

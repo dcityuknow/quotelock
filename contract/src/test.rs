@@ -184,3 +184,38 @@ fn client(t: &T) -> QuoteLockClient<'_> { QuoteLockClient::new(&t.e, &t.id) }
 
 mod fuzz;
 mod wasm;
+
+fn approve(t: &T, req: u8, amount: i128) {
+    QuoteLockClient::new(&t.e, &t.id).approve_payment(&pk(&t.e, &t.seller), &BytesN::from_array(&t.e, &[req; 32]), &amount);
+}
+fn reviewed(above: i128) -> T { let t = setup(); QuoteLockClient::new(&t.e, &t.id).set_review(&above); t }
+#[test] fn large_payment_needs_the_owner() {
+    let t = reviewed(5);
+    assert_eq!(pay(&t, 1, 1, 5, 5), Ok(()));   // the limit itself needs no approval
+    assert_eq!(pay(&t, 2, 2, 6, 6), Err(Error::NeedsApproval));
+    approve(&t, 2, 6);
+    assert_eq!(pay(&t, 2, 2, 6, 6), Ok(()));
+}
+#[test] fn approval_is_for_one_request_and_amount() {
+    let t = reviewed(5); approve(&t, 1, 6);
+    assert_eq!(pay(&t, 1, 1, 7, 7), Err(Error::NeedsApproval));
+    assert_eq!(pay(&t, 2, 2, 6, 6), Err(Error::NeedsApproval));
+}
+#[test] fn approval_is_used_once() {
+    let t = reviewed(5); approve(&t, 1, 6);
+    assert_eq!(pay(&t, 1, 1, 6, 6), Ok(()));
+    t.e.ledger().set_sequence_number(1000 + RETRY_WINDOW);
+    assert_eq!(pay(&t, 2, 1, 6, 6), Err(Error::NeedsApproval));
+}
+#[test] fn approval_expires() {
+    let t = reviewed(5); approve(&t, 1, 6);
+    t.e.ledger().set_sequence_number(1001 + APPROVAL_LIFE);
+    assert_eq!(pay(&t, 1, 1, 6, 6), Err(Error::NeedsApproval));
+}
+#[test] fn approval_does_not_bypass_budgets() {
+    let t = reviewed(5); pay(&t, 1, 1, 5, 5).unwrap(); approve(&t, 2, 10); approve(&t, 3, 10);
+    pay(&t, 2, 2, 10, 10).unwrap();
+    assert_eq!(pay(&t, 3, 3, 10, 10), Ok(()));
+    approve(&t, 4, 6);
+    assert_eq!(pay(&t, 4, 4, 6, 6), Err(Error::OverDaily));
+}

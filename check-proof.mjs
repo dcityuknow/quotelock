@@ -13,7 +13,7 @@ const problems = [
   proof && !proof.includes(wasm) && 'PROOF.md is for a different quotelock.wasm',
   proof && !proof.includes('every step behaved as expected') && 'PROOF.md reports unexpected steps',
   proof && proof.includes('not verified') && 'the response hash was not verified',
-  ...Array.from({ length: 10 }, (_, i) => proof && !proof.includes(`| #${i + 1} | #${i + 1} |`) && `rule #${i + 1} has no passing row`),
+  ...Array.from({ length: 11 }, (_, i) => proof && !proof.includes(`| #${i + 1} | #${i + 1} |`) && `rule #${i + 1} has no passing row`),
 ].filter(Boolean);
-console.log(problems.length ? problems.join('\n') : 'PROOF.md matches this build and covers rules #1 to #10.');
+console.log(problems.length ? problems.join('\n') : 'PROOF.md matches this build and covers rules #1 to #11.');
 process.exitCode = problems.length ? 1 : 0;
