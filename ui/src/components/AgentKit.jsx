@@ -2,7 +2,17 @@ import React, { useRef, useState } from 'react';
 import { Icon } from './ui.jsx';
 
 const ZIP = 'https://github.com/dcityuknow/quotelock/archive/refs/heads/main.zip';
-const CONFIG = JSON.stringify({ mcpServers: { quotelock: { command: 'node', args: ['C:/path/to/quotelock-main/mcp.mjs'] } } }, null, 2);
+const SERVER = { command: 'node', args: ['C:/path/to/quotelock-main/mcp.mjs'] };
+const json = value => JSON.stringify(value, null, 2);
+const COMMON = json({ mcpServers: { quotelock: SERVER } });
+/** Same server, each tool's own file and shape: [name, where to paste, text]. */
+const CLIENTS = [
+  ['Claude Desktop', 'Settings → Developer → Edit Config', COMMON],
+  ['Cursor', '~/.cursor/mcp.json', COMMON],
+  ['VS Code', 'Command Palette → MCP: Open User Configuration', json({ servers: { quotelock: { type: 'stdio', ...SERVER } } })],
+  ['Codex', '~/.codex/config.toml', `[mcp_servers.quotelock]\ncommand = "${SERVER.command}"\nargs = ${JSON.stringify(SERVER.args)}`],
+  ['Gemini CLI', '~/.gemini/settings.json', COMMON],
+];
 
 function Snippet({ t, text, wrap }) {
   const [copied, setCopied] = useState(false), ref = useRef(null);
@@ -21,6 +31,7 @@ const Step = ({ n, title, children }) => <li className="mt-5">
 /** Button plus panel: how to point the visitor's own MCP agent at QuoteLock. Text only, nothing runs from here. */
 export default function AgentKit({ t }) {
   const ref = useRef(null);
+  const [client, setClient] = useState(0), [name, where, config] = CLIENTS[client];
   const close = () => ref.current.close();
   const note = 'mt-2 text-sm text-mute';
   return <>
@@ -37,7 +48,11 @@ export default function AgentKit({ t }) {
           <Step n="2" title={t('agRun')}>
             <p className={note}>{t('agRunText')}</p><p className={note}>{t('agRunOther')} <code className="font-mono text-ink">npm ci --omit=optional && npm start</code></p></Step>
           <Step n="3" title={t('agCfg')}>
-            <p className={note}>{t('agCfgText')}</p><Snippet t={t} text={CONFIG} /><p className={note}>{t('agCfgNode')}</p></Step>
+            <p className={note}>{t('agCfgText')}</p>
+            <div role="group" className="mt-3 flex flex-wrap gap-2">{CLIENTS.map(([label], i) =>
+              <button key={label} type="button" aria-pressed={client === i} onClick={() => setClient(i)} className={`chip ${client === i ? 'border-accent text-accent' : 'text-mute hover:text-ink'}`}>{label}</button>)}</div>
+            <p className="mt-2 font-mono text-xs">{where}</p>
+            <Snippet key={name} t={t} text={config} /><p className={note}>{t('agCfgNode')}</p><p className={note}>{t('agCfgMore')}</p></Step>
           <Step n="4" title={t('agAsk')}>
             <p className={note}>{t('agAskText')}</p><Snippet t={t} text={t('agPrompt')} wrap /></Step>
         </ol>
