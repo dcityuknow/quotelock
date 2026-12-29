@@ -1,11 +1,115 @@
-QuoteLock - quick guide (Windows 10/11, internet needed)
+QuoteLock - setup and usage guide
+=================================
+Everything runs on Stellar TESTNET. The contract is unaudited. An internet connection is needed.
 
-Double-click menu.bat and choose. It installs what it needs on first use.
-  1  Web demo at http://127.0.0.1:4021. Keep the window open. (run.bat opens it directly.)
-  2  Pays an ordinary x402 seller through the price guard, on testnet.
-  3  Starts a sample seller and approves it for your agent. Keep the window open.
-  4  Runs all 10 rules on testnet and REWRITES PROOF.md and its transactions.
 
-Agent (MCP): add mcp.mjs to your agent's configuration, see README.md.
-Never publish .state.json, vendors.json, key.txt or facilitator-key.txt: they hold keys.
-If testnet has been reset, press "Start over" in the web demo.
+1. QUICK START
+
+Windows 10/11
+  Unzip the whole project into one folder, then double-click menu.bat.
+  Missing tools and libraries are downloaded on first use, with a progress bar.
+
+macOS / Linux
+  Install Node.js 22.12 or newer, then run:
+    npm ci --omit=optional
+    npm start
+
+
+2. THE MENU (menu.bat)
+
+  1  Web demo              Try purchases and attacks in the browser.
+  2  Ordinary seller test  Pay an ordinary x402 seller through the price guard.
+  3  Seller for your agent Start a sample seller and approve it for your agent.
+  4  Testnet proof         Run all 11 rules and rewrite PROOF.md.
+  0  Exit
+
+  run.bat opens the web demo directly.
+
+
+3. WEB DEMO
+
+  Address: http://127.0.0.1:4021 (opens automatically). Keep the window open.
+
+  The demo sets itself up on testnet, which takes about a minute. Then try:
+    a. Buy data. The seller answers with a signed quote, the agent signs,
+       and the contract checks the payment before any money moves.
+    b. Overcharge. A cap + allowlist wallet pays; QuoteLock refuses (rule #3).
+    c. Agent stuck in a loop. One request is sent four times; the cap wallet
+       pays four times, QuoteLock pays once.
+    d. Verify the receipt, change one character of the data, verify again.
+
+  A version where a Freighter wallet can own the account is at
+  http://127.0.0.1:4021/wallet
+
+
+4. TESTNET PROOF
+
+  Windows: menu.bat, option 4, then type Y.   Other systems: npm run prove
+
+  This takes a few minutes. It deploys a new contract (the demo wallet is not
+  touched), runs every rule, compares the result with a cap + allowlist wallet,
+  and REWRITES PROOF.md and the proof table in README.md.
+  The last line must say that every step behaved as expected.
+
+  Optional checks:
+    npm run check-proof   PROOF.md matches the committed wasm
+    npm run verify        looks up the cited transactions on testnet
+  Testnet keeps data for a limited time, so run the proof again if old links
+  or checks stop working.
+
+
+5. ORDINARY x402 SELLERS
+
+  Windows: menu.bat, option 2.   Other systems: npm run plain
+
+  The owner's price guard signs a quote only for approved URLs at approved
+  prices. To manage approved sellers:
+    node vendor.mjs add <url> <pay-to address> <price> <daily budget> [GET|POST]
+    node vendor.mjs list
+    node vendor.mjs remove <url>
+
+
+6. USE IT FROM AN AI AGENT (MCP)
+
+  1. Set up the account and start the sample seller:
+     menu.bat, option 3 (other systems: node examples/run-plain-seller.mjs).
+     Keep the window open.
+  2. Add mcp.mjs to your agent's MCP configuration (see README.md).
+     Node.js 22.12 or newer must be installed.
+  3. Ask the agent to buy from the URL printed in step 1.
+
+  This has been tested with a scripted MCP client, not yet with a desktop
+  agent app.
+
+
+7. OWNER APPROVAL FOR LARGE PAYMENTS (off by default)
+
+    node approve.mjs limit 1              require approval above 1
+    node approve.mjs pay <path> <amount>  approve one payment to the demo seller
+
+
+8. OPTIONAL SETTINGS
+
+  key.txt               An Anthropic API key, to run the live AI agent in the demo.
+  facilitator-key.txt   A testnet key for the hosted OpenZeppelin facilitator:
+                        https://channels.openzeppelin.com/testnet/gen
+                        This path has not been tried against the real service.
+  Restart the demo after adding either file.
+
+
+9. SECURITY
+
+  Never publish or share: .state.json, vendors.json, key.txt,
+  facilitator-key.txt or the proof/ folder. They hold keys or private logs.
+  .gitignore protects them in git only, not in a zip file or a web upload.
+
+
+10. TROUBLESHOOTING
+
+  Testnet was reset, or a test wallet ran out of funds:
+    press "Start over" in the web demo.
+  Installation failed:
+    check the internet connection and run again.
+  A payment was refused:
+    the number shown is the rule that stopped it. See "Rules enforced" in
+    README.md.

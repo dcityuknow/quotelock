@@ -15,7 +15,7 @@ if "%MODE%"=="plain" echo   [93mOrdinary seller test: Pay an ordinary x402 sell
 if "%MODE%"=="seller" title QuoteLock - Seller for your agent
 if "%MODE%"=="seller" echo   [93mSeller for your agent: Start a sample seller and approve it for your agent. Keep this window open.[0m
 if "%MODE%"=="prove" title QuoteLock - Testnet proof
-if "%MODE%"=="prove" echo   [93mTestnet proof: Run all 10 rules on testnet and rewrite PROOF.md.[0m
+if "%MODE%"=="prove" echo   [93mTestnet proof: Run all 11 rules on testnet and rewrite PROOF.md.[0m
 echo.
 set "NV=v22.14.0"
 where node >nul 2>nul && node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>22||(a===22&&b>=12)?0:1)" && goto run

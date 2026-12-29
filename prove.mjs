@@ -176,7 +176,8 @@ ${duel.map(d => `| ${d.label} | ${d.control} | ${d.quoted} |`).join('\n')}
 `;
 fs.writeFileSync(path.join(ROOT, 'PROOF.md'), md);
 
-// Copy the result into the marked section of README.md, so the front page shows the same run.
+// Copy key rows into the marked section of README.md (the full table stays in PROOF.md).
+const KEY_ROWS = ['Pay the quoted price', 'Pay the same request again with a new quote', 'Send 50 XLM to an attacker', 'Payment over the total daily budget', 'Pay while revoked'];
 const readme = path.join(ROOT, 'README.md');
 const page = fs.readFileSync(readme, 'utf8');
 const [from, to] = ['<!-- proof:start -->', '<!-- proof:end -->'].map(m => page.indexOf(m));
@@ -186,7 +187,7 @@ Refused payments stop at simulation, so they have no transaction. Full record: [
 
 | Step | Expected | Got | Transaction |
 |---|---|---|---|
-${rows.map(r => `| ${r.owner ? `Owner: ${r.label}` : r.label} | ${r.owner ? '' : r.expected ? `#${r.expected}` : 'paid'} | ${r.owner ? 'done' : `${r.got ? `#${r.got}` : 'paid'}${r.ok ? '' : ' ⚠'}`} | ${r.hash ? `[${r.hash.slice(0, 8)}…](${link('tx', r.hash)})` : 'none'} |`).join('\n')}
+${rows.filter(r => !r.ok || KEY_ROWS.includes(r.label)).map(r => `| ${r.owner ? `Owner: ${r.label}` : r.label} | ${r.owner ? '' : r.expected ? `#${r.expected}` : 'paid'} | ${r.owner ? 'done' : `${r.got ? `#${r.got}` : 'paid'}${r.ok ? '' : ' ⚠'}`} | ${r.hash ? `[${r.hash.slice(0, 8)}…](${link('tx', r.hash)})` : 'none'} |`).join('\n')}
 ${page.slice(to)}`);
 say(100, failed ? `${failed} step(s) UNEXPECTED. See PROOF.md and proof/last-error.txt` : 'Done. Every step behaved as expected. See PROOF.md');
 process.exitCode = failed ? 1 : 0;

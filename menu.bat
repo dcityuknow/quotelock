@@ -11,7 +11,7 @@ echo.
 echo   1. Web demo                  try purchases and attacks in the browser
 echo   2. Ordinary seller test      pay an x402 seller through the price guard
 echo   3. Seller for your agent     keep a sample seller running for the MCP agent
-echo   4. Testnet proof             run all 10 rules, REWRITES PROOF.md
+echo   4. Testnet proof             run all 11 rules, REWRITES PROOF.md
 echo   0. Exit
 echo.
 set "PICK="
