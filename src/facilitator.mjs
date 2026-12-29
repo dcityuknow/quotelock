@@ -14,8 +14,13 @@ export function createFacilitator({ url, apiKey, secret, network }) {
   return new x402Facilitator().register(network, scheme);
 }
 
+// One account pays the fees, so two settlements at once would take the same sequence number: run them in turn.
+let lane = Promise.resolve();
+const inTurn = job => { const run = lane.then(job); lane = run.catch(() => {}); return run; };
+
 /** Submit only what verifies. `explain(payload, why)` turns a refusal into the error to throw. */
-export async function submit(facilitator, payload, required, explain = (_, why) => new Error(why)) {
+export const submit = (...args) => inTurn(() => settleOne(...args));
+async function settleOne(facilitator, payload, required, explain = (_, why) => new Error(why)) {
   const checked = await facilitator.verify(payload, required);
   if (!checked.isValid) throw await explain(payload, checked.invalidReason);
   const done = await facilitator.settle(payload, required);

@@ -6,6 +6,7 @@
     "test": "node --test test/*.test.mjs",
     "start": "node server.mjs",
     "prove": "node prove.mjs",
+    "plain": "node examples/pay-plain-seller.mjs",
     "check-proof": "node check-proof.mjs",
     "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/** test/*.test.mjs",
     "test:contract": "cd contract && cargo test",

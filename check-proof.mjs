@@ -9,7 +9,7 @@ const wasm = crypto.createHash('sha256').update(read('quotelock.wasm')).digest('
 const control = crypto.createHash('sha256').update(read('capwallet.wasm')).digest('hex');
 const problems = [
   proof && !proof.includes(control) && 'PROOF.md has no side-by-side run for this capwallet.wasm',
-  !proof && 'PROOF.md is missing: run prove.bat (or npm run prove)',
+  !proof && 'PROOF.md is missing: run npm run prove, or menu.bat option 4',
   proof && !proof.includes(wasm) && 'PROOF.md is for a different quotelock.wasm',
   proof && !proof.includes('every step behaved as expected') && 'PROOF.md reports unexpected steps',
   proof && proof.includes('not verified') && 'the response hash was not verified',

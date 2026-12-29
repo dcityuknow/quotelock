@@ -1,10 +1,24 @@
 # <img src="docs/logo.svg" width="36" alt=""> QuoteLock
 
-**A spending limit caps how much an AI agent can lose. QuoteLock makes the account pay only what a registered seller signed.**
+**A spending limit caps how much an AI agent can lose. QuoteLock makes the account pay only a signed price: the seller's own quote, or one the owner approved.**
 
 A Soroban smart account for agents that buy over x402. A prompt-injected or looping agent holds a valid key, and still
 cannot change the recipient or the amount of a signed quote, pay a seller its owner never registered, or pay the same
 request twice within about five minutes. Stellar testnet, unaudited.
+
+**[Live demo](https://dcityuknow.github.io/quotelock/)** (testnet, runs in your browser) · [Testnet proof](PROOF.md) · [Threat model](THREAT_MODEL.md)
+
+Same agent key, same requests, on testnet:
+
+| What the agent tries | Cap + allowlist wallet | QuoteLock |
+|---|---|---|
+| Pay 1.5 XLM for a 1 XLM order | [**paid**](https://stellar.expert/explorer/testnet/tx/8fd2940d3dffa1ffb845e93db0fe1c7c9127cb8b29be0b634febe67da34c7c8a) | refused |
+| Pay the same order again | [**paid**](https://stellar.expert/explorer/testnet/tx/fe665228d0bef32320b2d102b3d1bb2ff7b7a681cf686740678711d249deffb8) | refused |
+| Pay 1 XLM that no seller asked for | [**paid**](https://stellar.expert/explorer/testnet/tx/ea60ae75f44c698f60aeaf02e8b83a8331d6ea9141348817848e3c3ff96773a5) | refused |
+
+**Who it is for:** teams that let an agent buy paid APIs with their money. The owner decides which vendors and how much;
+a prompt-injected or looping agent cannot change either. Sellers that sign quotes also give a receipt of what was
+promised; ordinary x402 sellers work through the owner's price guard.
 
 ## Try it in two minutes
 Node 22.12+. On Windows, double-click `run.bat`. Anywhere else:
@@ -77,6 +91,24 @@ transaction carried that very quote. RPC keeps transactions only for a few days;
 "not checked". The chain check is meaningful when the buyer is a QuoteLock account, which the receipt alone does not prove.
 A receipt shows what was promised and received, not that the data is any good.
 
+## Ordinary x402 sellers
+A seller that signs no QuoteLock quote can still be paid, through a **price guard** the owner runs
+([src/guard.mjs](src/guard.mjs)). It holds its own key, which the agent does not have, and signs only requests on the
+owner's price list, to the vendor address the owner gave it. The owner registers that key once per vendor with
+`set_seller`. The account then enforces payee, amount, budgets and the repeat window as before, and the seller receives
+a standard x402 payment. The contract is unchanged.
+
+```
+npm run plain      # testnet; on Windows: menu.bat, option 2
+```
+
+What is weaker than a seller-signed quote: nothing is promised about the data, so there is no receipt. The guard must
+run where the agent cannot read its key. One requirement on the seller's side: its facilitator has to accept the fee of a
+smart-account signature, which is above the official facilitator's default ceiling of 50,000 stroops.
+[examples/plain-seller.mjs](examples/plain-seller.mjs) is such a seller, built from the official x402 packages only.
+Tested on the committed wasm in `e2e/plain-seller.test.mjs`, and paid on testnet:
+[a8c94efd…](https://stellar.expert/explorer/testnet/tx/a8c94efde1a95460926d9d2a656a4c76d8c42f820d60eabf1e7aab61bde412e0).
+
 ## Verified on testnet
 <!-- proof:start -->
 Run at 2026-12-28T02:20:38.457Z. Contract [CD6ZES5AVOWZOSQF7KBCFUIANDJLPNDFIZYFSGQOBSFKYQLBZN36RTEA](https://stellar.expert/explorer/testnet/contract/CD6ZES5AVOWZOSQF7KBCFUIANDJLPNDFIZYFSGQOBSFKYQLBZN36RTEA). **Every step behaved as expected**.
@@ -140,7 +172,8 @@ The daily budgets follow the ledger's consensus timestamp (UTC days), not any lo
 
 ## Limitations
 - Testnet prototype, unaudited, not yet validated with real users. Keys live in `.state.json`.
-- **A seller has to sign QuoteLock quotes.** An ordinary x402 seller cannot be paid from this account until it adds the middleware.
+- An ordinary x402 seller is paid only through the owner's price guard, for listed requests, and only if its facilitator accepts the
+  higher smart-account fee. Without the seller's own signature there is no promise about the data.
 - The injected instruction in the demo is scripted. The refusal is the contract's own.
 - Seller, facilitator, agent and owner run in one process in the demo.
 - It cannot judge whether the data is good.
@@ -148,7 +181,8 @@ The daily budgets follow the ledger's consensus timestamp (UTC days), not any lo
 - The seller middleware accepts only QuoteLock payments, not ordinary x402 wallets. It produces the data before payment;
   its rate limit is per client address, in memory.
 - Refused payments fail at simulation, so they have no transaction hash.
-- One facilitator account submits every payment. Concurrent payments have not been tested and may collide on its sequence number.
+- One facilitator account submits every payment, so a process settles them one at a time (`test/facilitator.test.mjs`). This limits
+  throughput, several processes sharing that account could still collide, and it has not been load-tested on testnet.
 - "Spent today" in the UI is counted from the local log, not read from the contract.
 
 ## What else has been checked
@@ -158,16 +192,16 @@ The daily budgets follow the ledger's consensus timestamp (UTC days), not any lo
 | The contract agrees with a separately written model of the rules on about 5,000 random payments | `contract/src/test/fuzz.rs` |
 | The control wallet behaves as described | 2 Rust tests in `baseline/` |
 | Authorisations signed by the JavaScript client pass, or are refused with the right rule, on the shipped `quotelock.wasm` | `contract/src/test/wasm.rs`, on the Soroban test host with a stand-in token |
-| Seller middleware, client, facilitator wiring, receipts, MCP server | 28 JavaScript tests against an offline RPC stand-in, which does not run the contract |
-| The demo's actions through its HTTP API, against both committed wasm files | 8 end-to-end tests, `npm run test:e2e`; token, RPC and friendbot are stand-ins |
+| Seller middleware, client, facilitator wiring, receipts, MCP server | 32 JavaScript tests against an offline RPC stand-in, which does not run the contract |
+| The demo's actions through its HTTP API, against both committed wasm files | 15 end-to-end tests, `npm run test:e2e`; token, RPC and friendbot are stand-ins |
 
 `npm run coverage` reports what the JavaScript tests reach in `src/`: about 95% of lines and 75% of branches.
 
-Not verified: a hosted facilitator, the live AI agent against the real model API, and concurrent payments. The page itself has
+Not verified: a hosted facilitator, the live AI agent against the real model API, and concurrent payments on testnet. The page itself has
 no automated test in this repository. The testnet record above pays in XLM.
 
 ## More on running it
-`npm run prove` (or `prove.bat`) runs every rule on testnet and writes `PROOF.md`. USDC setup buys test USDC on the testnet DEX,
+`npm run prove` (Windows: `menu.bat`, option 4) runs every rule on testnet and writes `PROOF.md`. USDC setup buys test USDC on the testnet DEX,
 or asks you to use https://faucet.circle.com.
 
 ## Sell data with QuoteLock
@@ -185,6 +219,29 @@ the contract decides what may be paid. Set up the wallet and keep the demo serve
 ```
 Only the demo origin is allowed unless `QUOTELOCK_ALLOW_ORIGINS` lists others. Tested with a scripted MCP client, not yet
 with a desktop agent app.
+
+### Let the agent buy from an ordinary x402 seller
+The owner approves one exact URL, at one price, with a daily budget. The agent then pays it with `quotelock_buy`;
+`quotelock_status` lists what is approved.
+
+```
+node vendor.mjs add <url> <pay-to address> <price> <daily budget>
+node vendor.mjs list
+node vendor.mjs remove <url>
+```
+To try it on testnet, choose option 3 in `menu.bat` (or run `node examples/run-plain-seller.mjs`): it sets up the wallet, starts a
+sample seller and approves it. Keep the window open.
+The guard keys are kept in `vendors.json`, next to the agent key. The MCP tools never return them, but an agent that can
+also read this folder could. For real use, split the two sides:
+
+```
+node guard-server.mjs              # owner's side: holds the guard keys
+node agent-kit.mjs <agent folder>  # writes a folder with the agent key only
+```
+Run `mcp.mjs` with `STATE_DIR=<agent folder>` and `QUOTELOCK_GUARD_URL=http://127.0.0.1:4060`. The separation protects
+only if the agent runs as another OS user (or in a container) that cannot read the owner's folder. The guard listens on
+127.0.0.1 only and has no authentication: anyone on that machine can ask it for a quote, which is useless without the
+agent key.
 
 ## Response hash
 The quote carries the hash of the data the seller promises. After paying, the buyer hashes what arrived and compares.
@@ -211,7 +268,7 @@ The committed wasm was built from the same source with a distribution build of R
 `capwallet.wasm` (the control) was built from `baseline/` with a distribution build of Rust 1.97 and `-Z build-std`.
 
 ## Layout
-`contract/` Soroban account · `baseline/` control wallet for the comparison · `mcp.mjs` MCP server · `src/paywall.mjs` seller middleware · `src/signer.mjs` smart-account buyer · `src/facilitator.mjs` · `src/x402.mjs` demo wiring ·
+`contract/` Soroban account · `baseline/` control wallet for the comparison · `mcp.mjs` MCP server · `src/paywall.mjs` seller middleware · `src/signer.mjs` smart-account buyer · `src/guard.mjs` price guard · `examples/` sample sellers · `src/facilitator.mjs` · `src/x402.mjs` demo wiring ·
 `src/chain.mjs` deploy · `src/receipt.mjs` receipts · `e2e/` local-chain tests · `prove.mjs` testnet proof · `server.mjs` demo HTTP routes · `ui/` React + Tailwind
 (`cd ui && npm ci && npm run build`; the built page is committed).
 

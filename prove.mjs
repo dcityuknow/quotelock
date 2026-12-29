@@ -51,7 +51,7 @@ async function approveAttempt() {
 
 // The daily budgets reset at 00:00 UTC, which would spoil the budget steps halfway.
 const minutesLeft = (86_400_000 - Date.now() % 86_400_000) / 60_000;
-if (minutesLeft < 20) { console.log(`\n  Daily budgets reset in ${Math.ceil(minutesLeft)} min (00:00 UTC). Run prove.bat again after that.\n`); process.exit(1); }
+if (minutesLeft < 20) { console.log(`\n  Daily budgets reset in ${Math.ceil(minutesLeft)} min (00:00 UTC). Run the testnet proof again after that.\n`); process.exit(1); }
 // Refusals are expected here; the facilitator's own error log would look like a crash.
 const realError = console.error;
 console.error = (...a) => { if (!String(a[0]).startsWith('Simulation error')) realError(...a); };

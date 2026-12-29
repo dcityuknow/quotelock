@@ -1,0 +1,11 @@
+QuoteLock - quick guide (Windows 10/11, internet needed)
+
+Double-click menu.bat and choose. It installs what it needs on first use.
+  1  Web demo at http://127.0.0.1:4021. Keep the window open. (run.bat opens it directly.)
+  2  Pays an ordinary x402 seller through the price guard, on testnet.
+  3  Starts a sample seller and approves it for your agent. Keep the window open.
+  4  Runs all 10 rules on testnet and REWRITES PROOF.md and its transactions.
+
+Agent (MCP): add mcp.mjs to your agent's configuration, see README.md.
+Never publish .state.json, vendors.json, key.txt or facilitator-key.txt: they hold keys.
+If testnet has been reset, press "Start over" in the web demo.

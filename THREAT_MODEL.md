@@ -27,6 +27,11 @@ The seller signs a hash of the data (`response`) inside the quote. The agent com
 A mismatch is reported **after** payment: there is no refund, and the check can be skipped by a broken agent.
 It gives the buyer signed evidence, nothing more.
 
+## Ordinary x402 sellers (price guard)
+The quote is signed by the owner's guard, not by the seller. A stolen agent key is still held to the guard's price list,
+and to the registered payee, cap and budgets on-chain (`e2e/plain-seller.test.mjs`). Not stopped: anyone who holds the guard
+key, which can then sign any amount to that vendor up to its cap and daily budget; a vendor that delivers nothing.
+
 ## Receipts
 A receipt is checked off-chain (`src/receipt.mjs`, `test/receipt.test.mjs`): seller signature and request hash, data hash,
 and the quote carried by the transaction. It does not prove that the buyer account is a QuoteLock, that the data is correct,
@@ -43,3 +48,9 @@ and once RPC has dropped the transaction only the first two checks remain.
 - The daily budget follows UTC days, so up to two budgets can be spent around midnight.
 - A compromised owner key: it controls everything.
 - A compromised host running this demo: all demo keys share one `.state.json`.
+
+## Splitting the owner's side from the agent's side
+`guard-server.mjs` keeps the guard keys in its own process and `agent-kit.mjs` gives the agent a folder with its own key
+only. Tested in `e2e/vendors.test.mjs`: with that state the agent can pay an approved seller, and cannot get a quote for
+a raised price or an unlisted URL. Not stopped by this alone: an agent that runs as the same OS user as the owner can
+still read the owner's files. The demo and `mcp.mjs` defaults keep every key in one folder.
